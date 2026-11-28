@@ -391,7 +391,7 @@ in {
   });
 
   libtiff = prev.libtiff.overrideAttrs (old: {
-    nativeBuildInputs = dropPkgs [prev.sphinx] (old.nativeBuildInputs or []);
+    nativeBuildInputs = dropNamed ["sphinx"] (old.nativeBuildInputs or []);
     outputs = dropOutputs ["doc" "man"] (old.outputs or []);
   });
 

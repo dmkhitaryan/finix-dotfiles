@@ -133,7 +133,7 @@ in {
   });
 
   stash-clipboard = prev.stash-clipboard.overrideAttrs (old: {
-    buildInputs = (prev.buildInputs or []) ++ [final.sqlite];
+    buildInputs = (old.buildInputs or []) ++ [final.sqlite];
   });
 
   venus-protocol = prev.venus-protocol.overrideAttrs (old: {

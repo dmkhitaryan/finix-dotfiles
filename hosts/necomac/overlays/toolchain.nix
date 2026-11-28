@@ -159,7 +159,6 @@ in
         cmakeFlags = (old.cmakeFlags or []) ++ ["-DDOCTEST_WITH_TESTS=OFF"];
       });
 
-    diffutils = noCheck;
     gnutls = noCheck;
 
     # Reuse the coreutils that stdenv already ships in initialPath.
