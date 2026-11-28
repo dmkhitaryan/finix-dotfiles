@@ -30,7 +30,7 @@
         inherit lib;
 
         pname = "linux-asahi";
-        version = "7.2.12";
+        version = "7.3.4";
         modDirVersion = version;
         extraMeta.branch = "7.0";
 
@@ -38,7 +38,7 @@
           owner = "AsahiLinux";
           repo = "linux";
           tag = "asahi-${version}-2";
-          hash = "sha256-SswEGjPYVsROWsn/g4Vnz1Q2arZCfCyo8mlRR8MSYj8=";
+          hash = "sha256-PLYknLpyZAklIsfBOcgiYv/gn63kJnqvCbAM9cZ2wH0=";
         };
 
         # Whitelist: start from nothing, list only what the J314s uses.
@@ -76,7 +76,6 @@
                 ARM64_TLB_RANGE = option yes;
 
                 RUST = yes;
-                RUST_INLINE_HELPERS = yes;
                 LTO_CLANG_THIN = yes;
                 CC_OPTIMIZE_FOR_SIZE = yes;
                 SECTION_MISMATCH_WARN_ONLY = yes;
@@ -211,12 +210,14 @@
                 # ---------------------------------------------------------
                 # Apple SoC platform
                 # ---------------------------------------------------------
+                APPLE_AIC = yes;
                 IOMMU_SUPPORT = yes;
                 APPLE_DART = yes;
                 MAILBOX = yes;
                 APPLE_MAILBOX = yes;
                 APPLE_RTKIT = yes;
                 RUST_APPLE_RTKIT = yes;
+                APPLE_RTKIT_HELPER = module;
                 APPLE_SART = yes;
                 APPLE_PMGR_PWRSTATE = yes;
                 APPLE_PMGR_MISC = yes;
@@ -241,6 +242,7 @@
                 SPMI_APPLE = module;
                 NVMEM = yes;
                 NVMEM_APPLE_SPMI = module;
+                NVMEM_APPLE_EFUSES = yes;
                 PWM = yes;
                 PWM_APPLE = module;
                 NEW_LEDS = yes;
@@ -252,6 +254,7 @@
                 APPLE_ADMAC = module;
                 GENERIC_PHY = yes;
                 PHY_APPLE_ATC = module;
+                PHY_APPLE_DPTX = module;
                 MULTIPLEXER = yes;
                 MUX_APPLE_DPXBAR = module;
                 MUX_CORE = yes;
@@ -435,6 +438,7 @@
                 BT_RFCOMM = module;
                 BT_HIDP = module;
                 BT_HCIBCM4377 = module;
+                BT_BRCMEXT = yes;
 
                 # iwd: AF_ALG, keyring, certificates
                 KEYS = yes;
