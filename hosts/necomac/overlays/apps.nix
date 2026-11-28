@@ -1,4 +1,5 @@
 final: prev: let
+  sources = import ../../../.tack;
   inherit (prev) lib;
   inherit (import ./lib.nix lib) dropNamed replaceFlags addCflags testsOff;
 
@@ -35,13 +36,21 @@ final: prev: let
 in {
   wild = stock.wild;
 
+  # Trying out https://github.com/mjansson/rpmalloc.
+  rpmalloc = final.callPackage ../../../packages/rpmalloc {
+    src = sources.rpmalloc;
+  };
+
+  # 16K pages: THP is 32 MiB, eats extra memory.
+  mimalloc = addCflags "-DMI_DEFAULT_ALLOW_THP=0" prev.mimalloc;
+
   # m1n1 builds its own bare-metal rustc, reuse cached.
   m1n1 = stock.m1n1;
 
   nixVersions =
     prev.nixVersions
     // {
-      latest = prev.nixVersions.latest.overrideScope (_: old: {
+      git = prev.nixVersions.git.overrideScope (_: old: {
         nix-util-tests = dummyTests;
         nix-store-tests = dummyTests;
         nix-expr-tests = dummyTests;
@@ -69,7 +78,7 @@ in {
 
   nil =
     (prev.nil.override {
-      nix = final.nixVersions.latest;
+      nix = final.nixVersions.git;
     }).overrideAttrs
     (old:
       {
@@ -123,10 +132,18 @@ in {
     };
   });
 
+  stash-clipboard = prev.stash-clipboard.overrideAttrs (old: {
+    buildInputs = (prev.buildInputs or []) ++ [final.sqlite];
+  });
+
+  venus-protocol = prev.venus-protocol.overrideAttrs (old: {
+    mesonFlags = (old.mesonFlags or []) ++ ["-Dwerror=false"];
+  });
+
   # Trim further from X11 and wrapper.
   discordo =
     (prev.discordo.override {
-      wl-clipboard = prev.stash-clipboard;
+      wl-clipboard = final.stash-clipboard;
       buildGoModule = final.buildGo127Module;
     }).overrideAttrs (old: {
       version = "0-unstable-2026-10-27";

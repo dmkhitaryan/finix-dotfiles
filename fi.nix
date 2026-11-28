@@ -43,13 +43,7 @@ in {
       stdenv = import ./hosts/necomac/stdenv.nix {cpu = "apple-m1";};
       overlays = map import [
         ./hosts/necomac/apple-silicon-support/packages/overlay.nix
-        ./hosts/necomac/overlays/llvm.nix
         ./hosts/necomac/overlays/toolchain.nix
-        ./hosts/necomac/overlays/musl.nix
-        ./hosts/necomac/overlays/nosystemd.nix
-        ./hosts/necomac/overlays/nox11.nix
-        ./hosts/necomac/overlays/nodocs.nix
-        ./hosts/necomac/overlays/notests.nix
         ./hosts/necomac/overlays/trim.nix
         ./hosts/necomac/overlays/apps.nix
       ];

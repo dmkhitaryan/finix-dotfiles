@@ -6,7 +6,7 @@ lib: rec {
     doCheck = false;
     doInstallCheck = false;
   };
-  noCheck = pkg: pkg.overrideAttrs {doCheck = false;};
+  noCheck = pkg: pkg.overrideAttrs testsOff;
 
   # Helpers to filter out and drop packages/etc.
   dropNamed = names: lib.filter (p: !(lib.isDerivation p && lib.elem (lib.getName p) names));
