@@ -17,6 +17,11 @@
   libva-v4l2-request = pkgs.callPackage ../../packages/libva-v4l2-request {};
   endcord = pkgs.callPackage ../../packages/endcord {};
   makoCustom = pkgs.callPackage ../../packages/mako {};
+  tack-master = (pkgs.callPackage "${sources.tack}/nix/package.nix" {}).overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.pkg-config];
+    buildInputs = (old.buildInputs or []) ++ [pkgs.zstd];
+  });
+  nh-master = pkgs.callPackage "${sources.nh}/package.nix" {};
 
   # The nixpkgs source path as plain text: no closure dependency.
   # Kept alive by the gcroot rule below instead.
@@ -258,16 +263,6 @@
       		  --replace-fail 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE' \
       		  				 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE | MlockAllFlags::ONFAULT'
     '';
-
-    postInstall =
-      (old.postInstall or "")
-      + ''
-              cat > "$out/share/dbus-1/services/org.freedesktop.secrets.service" <<EOF
-        [D-BUS Service]
-        Name=org.freedesktop.secrets
-        Exec=/run/wrappers/bin/oo7-daemon
-        EOF
-      '';
   });
 
   mesaAsahi =
@@ -409,9 +404,10 @@ in {
 
   finit.services.dbus.notify = lib.mkForce "none"; # we don't use systemd at all.
 
-  finit.tmpfiles.rules = [
+  finit.tmpfiles.rules = lib.mkAfter [
     "d /var/lib/lastlog 0755 - - -"
     "d /nix/var/nix/builds 0755 root root - -"
+    "d /tmp 1777 root root -"
   ];
 
   finit.tasks.battery-charge-limit = {
@@ -442,7 +438,7 @@ in {
 
   services.nix-daemon = {
     enable = true;
-    package = pkgs.nixVersions.latest;
+    package = pkgs.nixVersions.git;
     settings = {
       allow-import-from-derivation = false;
       auto-optimise-store = true;
@@ -507,6 +503,7 @@ in {
 
   programs = {
     coreutils.package = pkgs.busybox;
+    #sh.package = pkgs.busybox;
 
     limine = {
       enable = false;
@@ -579,6 +576,7 @@ in {
     anacron.enable = true;
     sysklogd.enable = true;
     dbus.enable = true;
+    dbus.package = pkgs.dbus;
     getty.enable = true;
     mdevd.enable = true;
     mdevd.nlgroups = 4;
@@ -773,7 +771,6 @@ in {
   security.pam.environment.NH_FILE.default = "/home/jagerroni/dotfiles/fi.nix";
   security.pam.environment.NH_ATTRP.default = "finixConfigurations.necomac";
   security.pam.environment.NIX_PATH.default = "nixpkgs=flake:nixpkgs";
-  security.pam.environment.NH_NOM.default = "no";
   security.pam.environment.MOZ_DISABLE_RDD_SANDBOX.default = "1";
   security.pam.environment.GC_INITIAL_HEAP_SIZE.default = "4G";
 
@@ -876,14 +873,12 @@ in {
         lsp-plugins
         swaybg
         dconf
-        nh-unwrapped
         playerctl
         tree
         btop
         libarchive
         grim
         slurp
-        tack
         microfetch
         nnn
         micro
@@ -900,6 +895,8 @@ in {
         start-webcamera
         send-volume-notif
         send-brightness-notif
+        tack-master
+        nh-master
         ;
     }
     ++ [
