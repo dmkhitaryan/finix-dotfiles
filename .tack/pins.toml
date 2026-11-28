@@ -36,12 +36,21 @@ url = "github:finix-community/community-modules"
 
 [inputs.nixpkgs]
 url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
-type = "fetch"
+type = "flake"
 
 [inputs.optimized-routines]
 url = "github:ARM-software/optimized-routines"
 type = "fetch"
+frozen = "2ee4b0d45680a9880412c1d186224b08652c35f6"
 
 [inputs.rpmalloc]
 url = "github:mjansson/rpmalloc"
 type = "fetch"
+
+[inputs.tack]
+url = "github:manic-systems/tack"
+follows = { nixpkgs = "nixpkgs" }
+
+[inputs.nh]
+url = "github:nix-community/nh"
+follows = { nixpkgs = "nixpkgs" }
