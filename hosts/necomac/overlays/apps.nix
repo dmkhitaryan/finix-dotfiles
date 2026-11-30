@@ -140,6 +140,10 @@ in {
     mesonFlags = (old.mesonFlags or []) ++ ["-Dwerror=false"];
   });
 
+  cups = prev.cups.override {
+    enableSystemd = false;
+  };
+
   # Trim further from X11 and wrapper.
   discordo =
     (prev.discordo.override {

@@ -1,6 +1,6 @@
 final: prev: let
   inherit (prev) lib;
-  inherit (import ./lib.nix lib) dropNamed dropPkgs dropOutputs replaceFlags useBasu noCheck testsOff;
+  inherit (import ./lib.nix lib) isClang dropNamed dropPkgs dropOutputs replaceFlags addCflags useBasu noCheck testsOff;
 
   noDoc = replaceFlags ["-Ddoc="] ["-Ddoc=disabled"];
 
@@ -678,6 +678,16 @@ in {
               "::dlopen(str, RTLD_NOW)"
         '';
     });
+
+  keyutils = let
+    base = prev.keyutils.overrideAttrs (old: {
+      outputs = dropOutputs ["man"] (old.outputs or []);
+      postInstall = (old.postInstall or "") + ''rm -rf "$out/share/man"'';
+    });
+  in
+    if isClang prev
+    then addCflags "-Wno-error=unused-but-set-global" base
+    else base;
 
   # The clang ffmpeg fix in toolchain.nix carries over through `prev.ffmpeg`.
   ffmpeg-headless =

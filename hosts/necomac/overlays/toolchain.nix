@@ -1,7 +1,7 @@
 final: prev: let
   sources = import ../../../.tack;
   inherit (prev) lib;
-  inherit (import ./lib.nix lib) isClang dropNamed noCheck addCflags;
+  inherit (import ./lib.nix lib) isClang dropNamed dropOutputs replaceFlags testsOff noCheck addCflags;
 
   wildStdenv = let
     p = prev.stdenv;
@@ -161,6 +161,26 @@ in
 
     gnutls = noCheck;
 
+    # Disable glib tests altogether, stricter errors under Clang.
+    glib = pkg:
+      pkg.overrideAttrs (old:
+        testsOff
+        // {
+          mesonFlags = replaceFlags ["-Dtests="] ["-Dtests=false"] (old.mesonFlags or []);
+        });
+
+    # Disable both tests and man+doc content for pango.
+    pango = pkg:
+      pkg.overrideAttrs (old: {
+        outputs = dropOutputs ["devdoc"] old.outputs;
+        mesonFlags =
+          replaceFlags
+          ["-Dbuild-testsuite=" "-Ddocumentation=" "-Dman-pages="]
+          ["-Dbuild-testsuite=false" "-Ddocumentation=false" "-Dman-pages=false"]
+          (old.mesonFlags or []);
+        postFixup = "";
+      });
+
     # Reuse the coreutils that stdenv already ships in initialPath.
     # Do not build another one with clang.
     coreutils = _: lib.findFirst (p: (p.pname or "") == "coreutils") prev.coreutils prev.stdenv.initialPath;
@@ -247,6 +267,14 @@ in
         else nprev.fts;
     });
 
+    mesa-libclc = prev.mesa-libclc.override {
+      llvmPackages_22 = final.llvmPackages_23;
+      buildPackages =
+        prev.buildPackages
+        // {
+          llvmPackages_22 = final.buildPackages.llvmPackages_23;
+        };
+    };
     # musl with ARM's optimized string functions
     # (github.com/ARM-software/optimized-routines).
     #
