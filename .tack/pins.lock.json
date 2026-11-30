@@ -13,9 +13,9 @@
     "type": "github",
     "owner": "finix-community",
     "repo": "finix",
-    "rev": "4dd45cddc2e739d9ed2c915b79f2130307730b0f",
-    "narHash": "sha256-+X0uDRrXGYGXyMkn8Lz6yqZ8rqX3imho085jOAFQ4Jo=",
-    "lastModified": 1795227528,
+    "rev": "dc7007ba607748ebc67f8ccb29208e8796306143",
+    "narHash": "sha256-lIHfJdQ1MET1X5Xy00nIFDKfyUras7twwEtd4O0rlu0=",
+    "lastModified": 1795969699,
     "public": true
   },
   "finix-community": {
@@ -38,17 +38,17 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nh",
-    "rev": "82d083f4cb110a3420eb550d370a0c222e2c55cc",
-    "narHash": "sha256-OMbnPuFzKXbkzn4mHXH+ILLHcmerzMC0dKeG4cxbtlE=",
-    "lastModified": 1795797340,
+    "rev": "69abbc2cd44609b649fbf00d6c387f4f7fc56c94",
+    "narHash": "sha256-pcukQMZ+dkuwoH5hC7hcU6wPYeHFxd5tjyoZXUYR/WQ=",
+    "lastModified": 1795902528,
     "public": true
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1129576.58d0d3e9d527/nixexprs.tar.zst?lastModified=1795546490&rev=58d0d3e9d527ca7263be6a45d1f86eacdc700dab",
-    "rev": "58d0d3e9d527ca7263be6a45d1f86eacdc700dab",
-    "narHash": "sha256-35vVm59QE15oPhDJ2y2J03w+h/4XTMJvvDMP3zRSrY0=",
-    "lastModified": 1795546490
+    "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1132319.e713fda5ec9f/nixexprs.tar.zst?lastModified=1795911899&rev=e713fda5ec9fad59317d86214b1ee646a11896ea",
+    "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+    "narHash": "sha256-SBSMjrMszjivAkz/ppocNu6AF7GIxCeLJvV/V5C1fTg=",
+    "lastModified": 1795911899
   },
   "optimized-routines": {
     "type": "github",
@@ -75,9 +75,9 @@
     "type": "github",
     "owner": "manic-systems",
     "repo": "tack",
-    "rev": "673997981720feebb3870645932b6cfe6657db9f",
-    "narHash": "sha256-iRVnAKvQh5vC76QppovlxTklJf98EA+GYEY91loasy4=",
-    "lastModified": 1795748364,
+    "rev": "056d382c19034d8f17035036da280d33b684319a",
+    "narHash": "sha256-/vlKLlNee7ZIw95mWvyNkEI7vtgykACFGlujcIGhn6o=",
+    "lastModified": 1795937355,
     "public": true
   }
 }
