@@ -25,7 +25,6 @@
 
   # The nixpkgs source path as plain text: no closure dependency.
   # Kept alive by the gcroot rule below instead.
-  nixpkgsSrc = builtins.unsafeDiscardStringContext "${sources.nixpkgs}";
   nixpkgsLock = (builtins.fromJSON (builtins.readFile ../../.tack/pins.lock.json)).nixpkgs;
 
   nnn-foot = pkgs.makeDesktopItem {
