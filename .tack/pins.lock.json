@@ -4,7 +4,7 @@
     "finix-community": "github:finix-community/community-modules",
     "finix-test": "github:dmkhitaryan/finix/coreutils-in-bashrc",
     "nh": "github:nix-community/nh",
-    "nixpkgs": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst",
+    "nixpkgs": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst",
     "optimized-routines": "github:ARM-software/optimized-routines",
     "rpmalloc": "github:mjansson/rpmalloc",
     "tack": "github:manic-systems/tack"
@@ -13,9 +13,9 @@
     "type": "github",
     "owner": "finix-community",
     "repo": "finix",
-    "rev": "0650c9446d55b36a52e762b05810ed3cf6938ff3",
-    "narHash": "sha256-h/PEMhHgOz+CFMgNR11efeOBIe0q74LYCN8V3KvQifs=",
-    "lastModified": 1796421206,
+    "rev": "2d3d3ca35e060c4b067808168e082e0613182434",
+    "narHash": "sha256-v5RH+g0SpTIQGRbg92sXOn0QWRARf9gWMadwexXMOYg=",
+    "lastModified": 1796864239,
     "public": true
   },
   "finix-community": {
@@ -38,17 +38,17 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nh",
-    "rev": "69abbc2cd44609b649fbf00d6c387f4f7fc56c94",
-    "narHash": "sha256-pcukQMZ+dkuwoH5hC7hcU6wPYeHFxd5tjyoZXUYR/WQ=",
-    "lastModified": 1795902528,
+    "rev": "d53d1d990831fe4295958f5c2f97e52e1f2e0c04",
+    "narHash": "sha256-yc8mk/MqA8UVOC+Z2bR0wYY6ddIewYNtizP/WAq7WRA=",
+    "lastModified": 1796824273,
     "public": true
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1133805.c555305170f8/nixexprs.tar.zst?lastModified=1796087880&rev=c555305170f8bdcc9d420912c04cdf3d6d61d08c",
-    "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
-    "narHash": "sha256-F5k2iGWFHyuGmoT591I+1h26ZbdInh3jETd62cCn8W4=",
-    "lastModified": 1796087880
+    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1138872.9215894a320d/nixexprs.tar.zst?lastModified=1796739320&rev=9215894a320ddc5c43b6bae70a5aee66b7fe061a",
+    "rev": "9215894a320ddc5c43b6bae70a5aee66b7fe061a",
+    "narHash": "sha256-/x8d4PRON8Hla+QqnVZEWD9ltn1/F8QF506et/fsdSc=",
+    "lastModified": 1796739320
   },
   "optimized-routines": {
     "type": "github",
@@ -75,9 +75,9 @@
     "type": "github",
     "owner": "manic-systems",
     "repo": "tack",
-    "rev": "ddeb38a19587b5054a16ded40305b8984896ba2b",
-    "narHash": "sha256-iadHF9f6yQJQZpzGoK+1jls+yaGDZ/Ob6rpDVsbbH7c=",
-    "lastModified": 1796673811,
+    "rev": "9402a3b42d9638ab71c08a074e4755730ecb7a61",
+    "narHash": "sha256-dxoyn56hF0karF5GHImcaacMRMTEgOBUMczB423ih1U=",
+    "lastModified": 1796864130,
     "public": true
   }
 }

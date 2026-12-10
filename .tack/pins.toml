@@ -35,7 +35,7 @@ url = "github:dmkhitaryan/finix/coreutils-in-bashrc"
 url = "github:finix-community/community-modules"
 
 [inputs.nixpkgs]
-url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
+url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
 type = "flake"
 
 [inputs.optimized-routines]
