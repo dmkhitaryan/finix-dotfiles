@@ -425,6 +425,22 @@ in {
     '';
   };
 
+  finit.tasks.enable-backlight = {
+    description = "Enable keyboard backlight";
+    runlevels = "2345";
+    command = pkgs.writeScript "enable-backlight" ''
+      #!${pkgs.busybox}/bin/ash
+
+      path=/sys/class/leds/kbd_backlight/brightness
+
+      while [ ! -e "$path" ]; do
+        sleep 0.1
+      done
+
+      echo 200 > "$path"
+    '';
+  };
+
   finit.tasks.bluetooth-late = {
     conditions = ["!service/greetd/ready"];
     command = "${lib.getExe' pkgs.kmod "modprobe"} hci_bcm4377";
@@ -591,7 +607,17 @@ in {
     rtkit.package = rtkitMusl;
     # https://github.com/finix-community/finix/blob/37c6c49aac1ba686fc7b4def599e6a0a7e3ef0bc/modules/services/rtkit/default.nix#L42-L44
     rtkit.extraGroups = [config.services.seatd.group];
-    bluetooth.enable = true;
+
+    bluetooth = {
+      enable = true;
+      settings = {
+        General = {
+          ControllerMode = "bredr";
+          JustWorksRepairing = "always";
+        };
+      };
+    };
+
     mdevd.hotplugRules = lib.mkMerge [
       # Run ahead of 'generic MODALIAS' (order 250).
       (lib.mkOrder 249 ''
