@@ -30,7 +30,7 @@
         inherit lib;
 
         pname = "linux-asahi";
-        version = "7.3.6";
+        version = "7.3.8";
         modDirVersion = version;
         extraMeta.branch = "7.0";
 
@@ -38,7 +38,7 @@
           owner = "AsahiLinux";
           repo = "linux";
           tag = "asahi-${version}-1";
-          hash = "sha256-6+WD2AKpLDKjcmXuvML4WhnvQvzT9NeydH2A4McLiJw=";
+          hash = "sha256-ZwJRHqYKeVl2ZQroNhwSa+b5AGRbdk4FJmnq+GkTCTA=";
         };
 
         # Whitelist: start from nothing, list only what the J314s uses.
