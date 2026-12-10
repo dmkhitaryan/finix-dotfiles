@@ -454,6 +454,7 @@ in {
   gnumake = noCheck prev.gnumake;
   file = noCheck prev.file;
   tzdata = noCheck prev.tzdata;
+  rubberband = noCheck prev.rubberband;
 
   jemalloc = noCheck prev.jemalloc;
   openapv = noCheck prev.openapv;

@@ -44,8 +44,20 @@ in {
   # 16K pages: THP is 32 MiB, eats extra memory.
   mimalloc = addCflags "-DMI_DEFAULT_ALLOW_THP=0" prev.mimalloc;
 
+  finit = addCflags "-include signal.h -include limits.h -Wno-error=implicit-function-declaration" prev.finit;
+
   # m1n1 builds its own bare-metal rustc, reuse cached.
   m1n1 = stock.m1n1;
+
+  # Boost initializes a char with NULL as nullptr in C++ musl.
+  boost193 = prev.boost193.overrideAttrs (old: {
+    postPatch =
+      (old.postPatch or "")
+      + ''
+        substituteInPlace boost/archive/iterators/istream_iterator.hpp \
+          --replace-fail 'm_current_value(NULL)' 'm_current_value(0)'
+      '';
+  });
 
   nixVersions =
     prev.nixVersions
