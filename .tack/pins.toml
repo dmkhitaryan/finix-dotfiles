@@ -54,3 +54,7 @@ follows = { nixpkgs = "nixpkgs" }
 [inputs.nh]
 url = "github:nix-community/nh"
 follows = { nixpkgs = "nixpkgs" }
+
+[inputs.ginix]
+url = "github:ginix-org/ginix/main"
+follows = { nixpkgs = "nixpkgs" }
