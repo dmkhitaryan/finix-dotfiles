@@ -231,7 +231,7 @@ in {
           "--without-onnx-runtime"
           #"--without-wasm-sandboxed-libraries"
           "--enable-default-toolkit=cairo-gtk3-wayland-only"
-          "--disable-accessibility"
+          #"--disable-accessibility"
           "--enable-packed-relative-relocs"
           "--enable-linker=lld"
           "--disable-webdriver"
@@ -251,6 +251,8 @@ in {
           sed -i '1i #include <cstdint>' third_party/parakeet.cpp/src/backend.hpp
           sed -i '/#include <linux\/prctl.h>/d' \
             third_party/libwebrtc/rtc_base/platform_thread_types.cc
+          sed -i '/#include "BufferSurface.h"/a #include "WidgetUtilsGtk.h"' \
+            widget/gtk/BufferSurface.cpp
         '';
     });
 

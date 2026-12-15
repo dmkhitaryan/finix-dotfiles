@@ -251,6 +251,22 @@ in
       });
   }
   // clangOnly (lib.mapAttrs (_: _: patchRustSet) rustSets)
+  # Ginix builds finix-init and finix-wait with pkgsStatic.rustPlatform, which bootstraps a
+  # second toolchain. For musl host, just use the rustPlatform and link statically.
+  // lib.optionalAttrs prev.stdenv.hostPlatform.isMusl {
+    pkgsStatic =
+      prev.pkgsStatic
+      // {
+        rustPlatform =
+          final.rustPlatform
+          // {
+            buildRustPackage = args:
+              (final.rustPlatform.buildRustPackage args).overrideAttrs (old: {
+                RUSTFLAGS = (old.RUSTFLAGS or "") + " -C target-feature=+crt-static";
+              });
+          };
+      };
+  }
   // {
     netbsd = prev.netbsd.overrideScope (_: nprev: {
       fts =

@@ -109,28 +109,6 @@
     exec ${wrappers.mango.session}
   '';
 
-  # Despite the module override to use libudev-zero, pipewire's build picked
-  # systemd udev; this broke hotplugging event on mdevd, even with nlgroups=4.
-  pipewireFixed =
-    (pkgs.pipewire.override {
-      enableSystemd = false;
-      udev = pkgs.libudev-zero;
-    }).overrideAttrs
-    (old: {
-      preConfigure =
-        (old.preConfigure or "")
-        + ''
-          export PKG_CONFIG_PATH="${pkgs.libudev-zero}/lib/pkgconfig:$PKG_CONFIG_PATH"
-          export NIX_LDFLAGS="-L${pkgs.libudev-zero}/lib $NIX_LDFLAGS"
-        '';
-
-      patches =
-        (old.patches or [])
-        ++ [
-          "${finix}/modules/programs/pipewire/pipewire.patch"
-        ];
-    });
-
   start-webcamera = pkgs.writeScriptBin "start-webcamera" ''
     #!${pkgs.busybox}/bin/ash
     exec ${config.providers.privileges.command} -n \
@@ -172,21 +150,6 @@
 
     /run/wrappers/bin/doas -n \
       /run/current-system/sw/bin/initctl cond set usr/audio
-  '';
-
-  start-waybar-sound = pkgs.writeScriptBin "start-waybar-sound" ''
-    #!${pkgs.busybox}/bin/ash
-
-    until
-      wpctl get-volume @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 &&
-      wpctl get-volume @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1
-    do
-      sleep 0.2
-    done
-
-    sleep 0.5
-
-    exec waybar
   '';
 
   send-volume-notif = pkgs.writeScriptBin "send-volume-notif" ''
@@ -240,18 +203,6 @@
         env=TERMCMD=foot -T nnn-filechooser
         open_mode=suggested
         save_mode=last
-        EOF
-      '';
-  });
-
-  pass-secret-service-fix = pkgs.pass-secret-service.overrideAttrs (old: {
-    postInstall =
-      (old.postInstall or "")
-      + ''
-              cat > "$out/share/dbus-1/services/org.freedesktop.secrets.service" <<EOF
-        [D-BUS Service]
-        Name=org.freedesktop.secrets
-        Exec=$out/bin/pass_secret_service
         EOF
       '';
   });
@@ -368,13 +319,16 @@ in {
     ../../modules/security/wrappers
     ../../modules/environment/path
     ../../packages/limine-install
-    #./sddm.nix
   ];
 
   disabledModules = [
-    "${sources.finix}/modules/security/wrappers"
-    "${sources.finix}/modules/environment/path"
+    # Only the units: the options in its default.nix are kept.
+    "${finix}/modules/security/wrappers/providers.services.nix"
+    "${finix}/modules/environment/path"
   ];
+
+  # PID 1.
+  finit.enable = true;
 
   # In flake setups, vendor directory must be set explicitly.
   hardware.asahi.enable = true;
@@ -392,58 +346,74 @@ in {
   ];
   finit.runlevel = 3;
 
-  finit.services.nix-daemon = {
-    environment.CURL_CA_BUNDLE = config.security.pki.caBundle;
-    cgroup = lib.mkForce {
-      performance = {
-        "pids.max" = 1048576; # Restrict nix-daemon to P-cores only.
-      };
+  # CURL_CA_BUNDLE is set by ginix's nix-daemon unit; the cgroup is finit-only.
+  finit.services.nix-daemon.cgroup = lib.mkForce {
+    performance = {
+      "pids.max" = 1048576; # Restrict nix-daemon to P-cores only.
     };
   };
 
-  finit.services.dbus.notify = lib.mkForce "none"; # we don't use systemd at all.
-
-  finit.tmpfiles.rules = lib.mkAfter [
-    "d /var/lib/lastlog 0755 - - -"
-    "d /nix/var/nix/builds 0755 root root - -"
-    "d /tmp 1777 root root -"
+  # Dbus is built without systemd, so it never sends READY=1: wait for its socket instead.
+  providers.services.units.dbus.type.service.readiness = lib.mkForce [
+    {waitFor.socket.path = "/run/dbus/system_bus_socket";}
   ];
 
-  finit.tasks.battery-charge-limit = {
+  providers.services.tmpfiles.rules = [
+    {
+      path = "/var/lib/lastlog";
+      type.directory.mode = "0755";
+    }
+    {
+      path = "/nix/var/nix/builds";
+      type.directory = {
+        mode = "0755";
+        user = "root";
+        group = "root";
+      };
+    }
+  ];
+
+  # The sysfs files appear when their drivers probe.
+  providers.services.units.battery-charge-limit = {
     description = "Set battery limit (to 80%)";
-    runlevels = "2345";
-    command = pkgs.writeScript "battery-charge-limit" ''
+    requires = config.providers.devices.lib.upTo "coldplugged";
+    type.oneshot.command = pkgs.writeScript "battery-charge-limit" ''
       #!${pkgs.busybox}/bin/ash
 
       path=/sys/class/power_supply/macsmc-battery/charge_control_end_threshold
 
       while [ ! -e "$path" ]; do
-        sleep 0.1
+        ${pkgs.busybox}/bin/sleep 0.1
       done
 
       echo 80 > "$path"
     '';
   };
 
-  finit.tasks.enable-backlight = {
+  providers.services.units.enable-backlight = {
     description = "Enable keyboard backlight";
-    runlevels = "2345";
-    command = pkgs.writeScript "enable-backlight" ''
+    requires = config.providers.devices.lib.upTo "coldplugged";
+    type.oneshot.command = pkgs.writeScript "enable-backlight" ''
       #!${pkgs.busybox}/bin/ash
 
       path=/sys/class/leds/kbd_backlight/brightness
 
       while [ ! -e "$path" ]; do
-        sleep 0.1
+        ${pkgs.busybox}/bin/sleep 0.1
       done
 
-      echo 200 > "$path"
+      # leds-pwm applies its default state (off) right after creating the file.
+      until [ "$(${pkgs.busybox}/bin/cat "$path")" = 200 ]; do
+        echo 200 > "$path"
+        ${pkgs.busybox}/bin/sleep 0.2
+      done
     '';
   };
 
-  finit.tasks.bluetooth-late = {
-    conditions = ["!service/greetd/ready"];
-    command = "${lib.getExe' pkgs.kmod "modprobe"} hci_bcm4377";
+  # After greetd is up; like finit's `!` prefix, nothing restarts it when greetd does.
+  providers.services.units.bluetooth-late = {
+    requires = ["greetd"];
+    type.oneshot.command = "${lib.getExe' pkgs.kmod "modprobe"} hci_bcm4377";
   };
 
   i18n = {
@@ -518,7 +488,6 @@ in {
 
   programs = {
     coreutils.package = pkgs.busybox;
-    #sh.package = pkgs.busybox;
 
     limine = {
       enable = false;
@@ -583,8 +552,6 @@ in {
   ];
 
   services = {
-    #bootchart.enable = true;
-    #bootchart.stop.conditions = [ "service/greetd/ready" ];
     openssh.enable = true;
     polkit.enable = true;
     polkit.package = lib.mkForce pkgs.polkit;
@@ -599,7 +566,6 @@ in {
       user = "jagerroni";
       command = lib.getExe mangoAutologin;
     };
-    keventd.enable = false;
     dhcpcd.enable = true;
     iwd.enable = true;
     seatd.enable = true;
@@ -668,7 +634,8 @@ in {
       enable = true;
       description = "Apple Silicon Speaker Safety Interlock Daemon";
       command = "${pkgs.speakersafetyd}/bin/speakersafetyd -c ${pkgs.speakersafetyd}/share/speakersafetyd";
-      runlevels = "2345";
+      # Finit-only: usr/audio is set and cleared at runtime by start-pipewire.
+      runlevel = "2345";
       conditions = "usr/audio";
     };
   };
@@ -733,6 +700,18 @@ in {
       args = [
         "cond"
         "set"
+        "usr/audio"
+      ];
+    }
+    {
+      users = ["jagerroni"];
+      groups = [];
+      runAs = "root";
+      requirePassword = false;
+      command = "/run/current-system/sw/bin/initctl";
+      args = [
+        "cond"
+        "clear"
         "usr/audio"
       ];
     }

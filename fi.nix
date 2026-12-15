@@ -4,6 +4,8 @@ let
   mkHost = {
     system,
     modules,
+    # Finix, or a fork of it such as ginix.
+    base ? sources.finix,
     overlays ? [],
     stdenv ? null,
     libc ? null,
@@ -26,11 +28,11 @@ let
         );
     };
   in
-    sources.finix.lib.finixSystem {
+    base.lib.finixSystem {
       inherit (pkgs) lib;
       specialArgs = {
         inherit sources;
-        finix = sources.finix;
+        finix = base;
         modulesPath = toString sources.nixpkgs + "/nixos/modules";
       };
       modules = [{nixpkgs.pkgs = pkgs.lib.mkDefault pkgs;}] ++ modules;
@@ -38,6 +40,7 @@ let
 in {
   finixConfigurations = {
     necomac = mkHost {
+      base = sources.ginix;
       system = "aarch64-linux";
       libc = "aarch64-unknown-linux-musl";
       stdenv = import ./hosts/necomac/stdenv.nix {cpu = "apple-m1";};
@@ -48,9 +51,11 @@ in {
         ./hosts/necomac/overlays/apps.nix
       ];
 
-      modules = with sources.finix.nixosModules;
+      modules = with sources.ginix.nixosModules;
         [
           ./hosts/necomac/configuration.nix
+          # Device manager: no longer imported by default.
+          mdevd
           nix-daemon
           brightnessctl
           openssh
@@ -68,10 +73,7 @@ in {
           bluetooth
           doas
           anacron
-        ]
-        ++ (with sources.finix-community.nixosModules; [
-          bootchart
-        ]);
+        ];
     };
 
     necoarc = mkHost {
