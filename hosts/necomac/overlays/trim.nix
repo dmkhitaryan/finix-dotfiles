@@ -4,6 +4,23 @@ final: prev: let
 
   noDoc = replaceFlags ["-Ddoc="] ["-Ddoc=disabled"];
 
+  # XML::Parser propagates libwww-perl, just slows down the compiles.
+  xmlParser = final.perlPackages.XMLParser.overrideAttrs {
+    propagatedBuildInputs = [];
+    doCheck = false;
+  };
+  swapXmlParser = map (p:
+    if lib.hasInfix "-XML-Parser-" (p.name or "")
+    then xmlParser
+    else p);
+
+  # Build without gtk-doc: `flag` is the meson flag that turns its docs off.
+  noGtkDoc = flag: old: {
+    nativeBuildInputs = dropNamed ["gtk-doc"] (old.nativeBuildInputs or []);
+    mesonFlags = replaceFlags [(lib.head (lib.splitString "=" flag) + "=")] [flag] (old.mesonFlags or []);
+    outputs = dropOutputs ["devdoc"] (old.outputs or []);
+  };
+
   pythonPackageOverrides = _: pyPrev: let
     noTests =
       testsOff
@@ -19,20 +36,6 @@ final: prev: let
   in {
     buildPythonPackage = wrapBuilder pyPrev.buildPythonPackage;
     buildPythonApplication = wrapBuilder pyPrev.buildPythonApplication;
-  };
-
-  php84ForLsp = prev.php84.buildEnv {
-    systemdSupport = false;
-    valgrindSupport = false;
-
-    extensions = {enabled, ...}:
-      map (
-        ext:
-          if (ext.extensionName or null) == "pcntl"
-          then ext.overrideAttrs {doCheck = false;}
-          else ext
-      )
-      (lib.filter (ext: !lib.elem (ext.extensionName or null) ["gettext" "opcache"]) enabled);
   };
 
   mkCanberra = pkg:
@@ -163,6 +166,7 @@ in {
 
   libusb1 = prev.libusb1.override {
     udev = prev.libudev-zero;
+    withDocs = false;
   };
 
   libinput = prev.libinput.override {
@@ -178,11 +182,17 @@ in {
     udev = prev.libudev-zero;
   };
 
-  v4l-utils = prev.v4l-utils.override {
-    withGUI = false;
-    withBPF = false;
-    udev = prev.libudev-zero;
-  };
+  v4l-utils =
+    (prev.v4l-utils.override {
+      withGUI = false;
+      withBPF = false;
+      udev = prev.libudev-zero;
+    }).overrideAttrs
+    (old: {
+      nativeBuildInputs = dropNamed ["doxygen"] old.nativeBuildInputs;
+      mesonFlags = (old.mesonFlags or []) ++ ["-Ddoxygen-doc=disabled"];
+      outputs = dropOutputs ["doc"] old.outputs;
+    });
 
   libcamera =
     (prev.libcamera.override {
@@ -202,9 +212,15 @@ in {
       mesonFlags = (old.mesonFlags or []) ++ ["-Dwerror=false"];
     });
 
-  linux-pam = prev.linux-pam.override {
-    withLogind = false;
-  };
+  linux-pam =
+    (prev.linux-pam.override {
+      withLogind = false;
+    }).overrideAttrs
+    (old: {
+      nativeBuildInputs = dropNamed ["w3m" "docbook-xsl-ns" "docbook5" "libxslt"] old.nativeBuildInputs;
+      mesonFlags = (old.mesonFlags or []) ++ ["-Ddocs=disabled"];
+      outputs = dropOutputs ["doc" "man"] old.outputs;
+    });
 
   pam = final.linux-pam;
 
@@ -319,20 +335,39 @@ in {
       outputs = dropOutputs ["doc" "man" "installedTests"] (old.outputs or []);
     });
 
-  cairo = prev.cairo.override {
-    x11Support = false;
-  };
+  cairo =
+    (prev.cairo.override {
+      x11Support = false;
+    }).overrideAttrs
+    (noGtkDoc "-Dgtk_doc=false");
+
+  harfbuzz = prev.harfbuzz.overrideAttrs (noGtkDoc "-Ddocs=disabled");
+  libpsl = prev.libpsl.overrideAttrs (noGtkDoc "-Ddocs=false");
+  graphene = prev.graphene.override {withDocumentation = false;};
+
+  playerctl = prev.playerctl.overrideAttrs (old: {
+    nativeBuildInputs = dropNamed ["gtk-doc" "gobject-introspection-wrapped"] old.nativeBuildInputs;
+    mesonFlags = replaceFlags ["-Dgtk-doc="] ["-Dgtk-doc=false" "-Dintrospection=false"] (old.mesonFlags or []);
+  });
+
+  libdbusmenu-gtk3 = prev.libdbusmenu-gtk3.overrideAttrs (old: {
+    nativeBuildInputs = dropNamed ["vala" "gobject-introspection-wrapped"] old.nativeBuildInputs;
+    configureFlags = old.configureFlags ++ ["--disable-introspection" "--disable-vala"];
+  });
 
   pango = prev.pango.override {
     x11Support = false;
   };
 
-  gtk3 = prev.gtk3.override {
-    x11Support = false;
-    xineramaSupport = false;
-    libepoxy = final.libepoxy;
-    gettext = null;
-  };
+  gtk3 =
+    (prev.gtk3.override {
+      x11Support = false;
+      xineramaSupport = false;
+      trackerSupport = false;
+      libepoxy = final.libepoxy;
+      gettext = null;
+    }).overrideAttrs
+    (noGtkDoc "-Dgtk_doc=false");
 
   libglvnd = prev.libglvnd.overrideAttrs (old: {
     buildInputs = dropNamed ["libx11" "libxext" "xorgproto"] (old.buildInputs or []);
@@ -397,7 +432,20 @@ in {
 
   libjxl = prev.libjxl.overrideAttrs (old: {
     nativeBuildInputs = dropNamed ["asciidoc" "doxygen"] old.nativeBuildInputs;
+    depsBuildBuild = dropNamed ["graphviz"] (old.depsBuildBuild or []);
     cmakeFlags = (old.cmakeFlags or []) ++ ["-DJPEGXL_ENABLE_DOXYGEN=OFF" "-DJPEGXL_ENABLE_MANPAGES=OFF"];
+  });
+
+  sord = prev.sord.overrideAttrs (old: {
+    outputs = dropOutputs ["doc" "man"] (old.outputs or []);
+    nativeBuildInputs = dropNamed ["doxygen"] (old.nativeBuildInputs or []);
+    mesonFlags = (old.mesonFlags or []) ++ ["-Ddocs=disabled"];
+  });
+
+  flac = prev.flac.overrideAttrs (old: {
+    outputs = dropOutputs ["doc"] old.outputs;
+    nativeBuildInputs = dropNamed ["doxygen" "graphviz"] old.nativeBuildInputs;
+    cmakeFlags = (old.cmakeFlags or []) ++ ["-DBUILD_DOCS=OFF"];
   });
 
   serd = prev.serd.overrideAttrs (old: {
@@ -447,22 +495,94 @@ in {
   gawk = noCheck prev.gawk;
   findutils = noCheck prev.findutils;
   diffutils = noCheck prev.diffutils;
-  patch = noCheck prev.patch;
+  gnupatch = noCheck prev.gnupatch;
   gzip = noCheck prev.gzip;
   bzip2 = noCheck prev.bzip2;
   xz = noCheck prev.xz;
   gnumake = noCheck prev.gnumake;
   file = noCheck prev.file;
   tzdata = noCheck prev.tzdata;
-  rubberband = noCheck prev.rubberband;
+  rubberband = noCheck (prev.rubberband.override {enableJri = false;});
 
   jemalloc = noCheck prev.jemalloc;
   openapv = noCheck prev.openapv;
   glslang = noCheck prev.glslang;
   wget = noCheck prev.wget;
   handlr-regex = noCheck prev.handlr-regex;
-  sqlite = prev.sqlite.overrideAttrs testsOff;
+  # Its code generators run on the bundled jimsh.
+  sqlite = prev.sqlite.overrideAttrs (old:
+    testsOff
+    // {
+      nativeBuildInputs = dropNamed ["tcl"] old.nativeBuildInputs;
+      configureFlags = replaceFlags ["--with-tcl=" "--with-tclsh="] ["--disable-tcl"] old.configureFlags;
+    });
   nh-unwrapped = prev.nh-unwrapped.overrideAttrs (testsOff // {nativeCheckInputs = [];});
+
+  # Turn introspection (and the docs tied to it) off everywhere.
+  gobject-introspection =
+    prev.gobject-introspection
+    // {
+      meta = prev.gobject-introspection.meta // {platforms = [];};
+    };
+
+  intltool = prev.intltool.overrideAttrs (old: {
+    nativeBuildInputs = swapXmlParser old.nativeBuildInputs;
+    propagatedBuildInputs = swapXmlParser old.propagatedBuildInputs;
+  });
+
+  libpulseaudio = prev.libpulseaudio.overrideAttrs (old: {
+    nativeBuildInputs = swapXmlParser old.nativeBuildInputs;
+  });
+
+  cmake = prev.cmake.override {isMinimalBuild = true;};
+
+  # Skip flake8 on nixpkgs' own Python helper scripts.
+  writers =
+    prev.writers
+    // {
+      writePython3 = name: args: prev.writers.writePython3 name (args // {doCheck = false;});
+      writePython3Bin = name: args: prev.writers.writePython3Bin name (args // {doCheck = false;});
+    };
+
+  # No Kerberos or scp:// for curl.
+  curlMinimal = prev.curlMinimal.override {
+    gssSupport = false;
+    scpSupport = false;
+  };
+
+  # Only tc's xtables action uses iptables.
+  iproute2 = prev.iproute2.overrideAttrs (old: {
+    buildInputs = dropNamed ["iptables"] old.buildInputs;
+  });
+
+  # Only its tests need dejagnu.
+  libffiReal = noCheck prev.libffiReal;
+
+  audit = prev.audit.override {enablePython = false;};
+
+  libcap_ng = prev.libcap_ng.overrideAttrs (old: {
+    nativeBuildInputs = dropNamed ["swig"] old.nativeBuildInputs;
+  });
+
+  shadow = prev.shadow.overrideAttrs (old: {
+    nativeBuildInputs = dropNamed ["itstool" "libxml2" "libxslt" "docbook-xsl-nons" "docbook-xml"] old.nativeBuildInputs;
+    configureFlags = replaceFlags ["--enable-man"] ["--disable-man"] old.configureFlags;
+    outputs = dropOutputs ["man"] old.outputs;
+  });
+
+  # Nothing in its build uses mold.
+  microfetch = prev.microfetch.overrideAttrs (old: {
+    nativeBuildInputs = dropNamed ["mold"] (old.nativeBuildInputs or []);
+  });
+
+  # Plain cargo instead of cargo-auditable.
+  cargo-auditable-cargo-wrapper = final.cargo // {override = args: args.cargo or final.cargo;};
+
+  kmodigest = prev.kmodigest.overrideAttrs (old:
+    testsOff
+    // {
+      nativeBuildInputs = lib.filter (p: (p.name or "") != "cargo-nextest-hook.sh") old.nativeBuildInputs;
+    });
 
   spandsp = prev.spandsp.overrideAttrs (old: {
     checkPhase =
@@ -497,9 +617,13 @@ in {
     gnused = final.busybox;
   };
 
-  iwd = prev.iwd.override {
-    coreutils = final.busybox;
-  };
+  iwd =
+    (prev.iwd.override {
+      coreutils = final.busybox;
+    }).overrideAttrs {
+      # Only the test scripts use these.
+      pythonPath = [];
+    };
 
   # From: https://codeberg.org/Z4il/nixos-configuration/src/commit/77558af/default.nix#L76
   # With modifications to drop extras.
@@ -569,13 +693,12 @@ in {
     (old: {
       doInstallCheck = false;
 
-      postPatch =
-        (old.postPatch or "")
-        + lib.optionalString prev.stdenv.hostPlatform.isMusl ''
-          substituteInPlace git-sh-i18n.sh \
-            --replace-fail '${prev.gettext}/bin/gettext.sh' 'gettext.sh' \
-            --replace-fail 'export PATH=${prev.gettext}/bin:$PATH' ':'
-        '';
+      # Musl builds set NO_GETTEXT, and NO_TCLTK skips git-gui's translations.
+      nativeBuildInputs = dropNamed ["gettext"] old.nativeBuildInputs;
+      makeFlags = old.makeFlags ++ ["NO_TCLTK=1"];
+
+      # Without Tcl/Tk, gitk and git-gui are never installed.
+      postInstall = lib.replaceStrings [''rm "$out/$prog"''] [''rm -f "$out/$prog"''] old.postInstall;
     });
 
   writeShellScript = name: text:
@@ -598,13 +721,28 @@ in {
     withIntrospection = false;
   };
 
-  dconf = prev.dconf.override {
-    withIntrospection = false;
-  };
+  dconf =
+    (prev.dconf.override {
+      withIntrospection = false;
+      withDocs = false;
+    }).overrideAttrs
+    (old: {
+      nativeBuildInputs = dropNamed ["gtk-doc"] old.nativeBuildInputs;
+    });
 
-  elfutils = prev.elfutils.override {
-    enableDebuginfod = false;
-  };
+  elfutils =
+    (prev.elfutils.override {
+      enableDebuginfod = false;
+    }).overrideAttrs
+    (old: {
+      # Musl defines iovec, so take it from sys/uio.h.
+      postPatch =
+        (old.postPatch or "")
+        + ''
+          substituteInPlace backends/aarch64_initreg.c \
+            --replace-fail '<linux/uio.h>' '<sys/uio.h>'
+        '';
+    });
 
   fontforge = prev.fontforge.override {
     withGTK = false;
@@ -640,7 +778,6 @@ in {
 
   lsp-plugins =
     (prev.lsp-plugins.override {
-      php84 = php84ForLsp;
       buildVST3 = false;
       buildVST2 = false;
       buildCLAP = false;
@@ -697,6 +834,28 @@ in {
       withV4l2M2m = true;
 
       withVaapi = true;
+      withVidStab = false;
+      withOpencl = false;
+
+      withRubberband = false;
+      withSvtav1 = false;
+      withX264 = false;
+      withXvid = false;
+      withMp3lame = false;
+      withAom = false;
+      withOpenmpt = false;
+      withSsh = false;
+      withRist = false;
+      withSrt = false;
+      withDvdread = false;
+      withDvdnav = false;
+      withBluray = false;
+      withZvbi = false;
+      withAss = false;
+      withZimg = false;
+      withSpeex = false;
+      withOpenapv = false;
+      withOpenjpeg = false;
       withAmf = false;
       withCudaLLVM = false;
       withCuvid = false;

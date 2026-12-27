@@ -13,17 +13,6 @@ final: prev: let
     mkdir -p "$out" "$man"
   '';
 
-  nspr = prev.nspr.overrideAttrs (old: {
-    postPatch =
-      (old.postPatch or "")
-      + ''
-        substituteInPlace nspr/pr/include/md/_linux.h \
-          --replace-fail \
-            '#if (defined(__GLIBC__) && __GLIBC__ >= 2) || defined(ANDROID)' \
-            '#if 1'
-      '';
-  });
-
   smallRelease = old: {
     env =
       (old.env or {})
@@ -44,20 +33,33 @@ in {
   # 16K pages: THP is 32 MiB, eats extra memory.
   mimalloc = addCflags "-DMI_DEFAULT_ALLOW_THP=0" prev.mimalloc;
 
-  finit = addCflags "-include signal.h -include limits.h -Wno-error=implicit-function-declaration" prev.finit;
+  finit = (addCflags "-include signal.h -include limits.h -Wno-error=implicit-function-declaration" prev.finit).overrideAttrs (old: {
+    # For harmonix, reduce delay (1s -> 10ms).
+    patches = (old.patches or []) ++ [../../../patches/finit-bootstrap-delay.patch];
+  });
 
   # m1n1 builds its own bare-metal rustc, reuse cached.
   m1n1 = stock.m1n1;
 
-  # Boost initializes a char with NULL as nullptr in C++ musl.
-  boost193 = prev.boost193.overrideAttrs (old: {
-    postPatch =
-      (old.postPatch or "")
-      + ''
-        substituteInPlace boost/archive/iterators/istream_iterator.hpp \
-          --replace-fail 'm_current_value(NULL)' 'm_current_value(0)'
-      '';
+  # Use the cached Perl.
+  libxcrypt = prev.libxcrypt.overrideAttrs (old: {
+    nativeBuildInputs = dropNamed ["perl"] (old.nativeBuildInputs or []) ++ [stock.perl];
   });
+
+  # Musl has libintl built in.
+  gnutls = prev.gnutls.override {
+    gettext = null;
+    withLeancrypto = false;
+  };
+
+  # PHP only runs at build time.
+  lsp-plugins = prev.lsp-plugins.override {php84 = stock.php84;};
+
+  # Stock's arm-none-eabi toolchain is cached.
+  avd-fw = stock.callPackage ../../../packages/avd-fw {};
+
+  # Fonts are libc-independent. so why build it?
+  dejavu_fonts = stock.dejavu_fonts;
 
   nixVersions =
     prev.nixVersions
@@ -208,8 +210,6 @@ in {
       enablePGO = false;
       enableDebugSymbols = false;
       enableLTO = false;
-      inherit nspr;
-      nss_latest = prev.nss_latest.override {inherit nspr;};
 
       withJACK = false;
       withSndio = false;
