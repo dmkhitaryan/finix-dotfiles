@@ -38,7 +38,7 @@ stdenvNoCC.mkDerivation {
   meta = {
     description = "Firmware for hardware decoding on Apple Silicon";
     homepage = "https://github.com/AsahiLinux/avd-fw";
-    license = lib.license.mit;
+    license = lib.licenses.mit;
     platforms = lib.platforms.linux;
   };
 }
