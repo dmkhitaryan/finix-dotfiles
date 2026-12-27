@@ -2,7 +2,7 @@
   config,
   pkgs,
   sources,
-  finix,
+  base,
   patchedNvidia,
   ...
 }:
@@ -55,7 +55,7 @@ let
         '';
 
         patches = (old.patches or [ ]) ++ [
-          "${finix}/modules/programs/pipewire/pipewire.patch"
+          "${base}/modules/programs/pipewire/pipewire.patch"
         ];
       });
 
