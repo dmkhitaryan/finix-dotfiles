@@ -4,7 +4,7 @@ let
   mkHost = {
     system,
     modules,
-    # Finix, or a fork of it such as ginix.
+    # Finix, or a fork of it such as harmonix. Modules get it as the `base` argument.
     base ? sources.finix,
     overlays ? [],
     stdenv ? null,
@@ -28,11 +28,11 @@ let
         );
     };
   in
-    base.lib.finixSystem {
+    base.lib.harmonixSystem {
       inherit (pkgs) lib;
       specialArgs = {
         inherit sources;
-        finix = base;
+        inherit base;
         modulesPath = toString sources.nixpkgs + "/nixos/modules";
       };
       modules = [{nixpkgs.pkgs = pkgs.lib.mkDefault pkgs;}] ++ modules;
@@ -40,7 +40,7 @@ let
 in {
   finixConfigurations = {
     necomac = mkHost {
-      base = sources.ginix;
+      base = sources.harmonix;
       system = "aarch64-linux";
       libc = "aarch64-unknown-linux-musl";
       stdenv = import ./hosts/necomac/stdenv.nix {cpu = "apple-m1";};
@@ -51,29 +51,27 @@ in {
         ./hosts/necomac/overlays/apps.nix
       ];
 
-      modules = with sources.ginix.nixosModules;
-        [
-          ./hosts/necomac/configuration.nix
-          # Device manager: no longer imported by default.
-          mdevd
-          nix-daemon
-          brightnessctl
-          openssh
-          sysklogd
-          limine
-          polkit
-          getty
-          bash
-          dhcpcd
-          iwd
-          tuigreet
-          rtkit
-          pipewire
-          wireplumber
-          bluetooth
-          doas
-          anacron
-        ];
+      modules = with sources.harmonix.nixosModules; [
+        ./hosts/necomac/configuration.nix
+        mdevd
+        nix-daemon
+        brightnessctl
+        openssh
+        sysklogd
+        limine
+        polkit
+        getty
+        bash
+        dhcpcd
+        iwd
+        tuigreet
+        rtkit
+        pipewire
+        wireplumber
+        bluetooth
+        doas
+        anacron
+      ];
     };
 
     necoarc = mkHost {
