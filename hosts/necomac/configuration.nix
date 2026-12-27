@@ -3,7 +3,7 @@
   pkgs,
   lib,
   wrappers,
-  finix,
+  base,
   sources,
   ...
 }: let
@@ -13,7 +13,6 @@
     wireplumber = config.programs.wireplumber.package;
     udevPkg = pkgs.libudev-zero;
   };
-  avd-fw = pkgs.callPackage ../../packages/avd-fw {};
   libva-v4l2-request = pkgs.callPackage ../../packages/libva-v4l2-request {};
   endcord = pkgs.callPackage ../../packages/endcord {};
   makoCustom = pkgs.callPackage ../../packages/mako {};
@@ -21,7 +20,10 @@
     nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.pkg-config];
     buildInputs = (old.buildInputs or []) ++ [pkgs.zstd];
   });
-  nh-master = pkgs.callPackage "${sources.nh}/package.nix" {};
+  nh-master = (pkgs.callPackage "${sources.nh}/package.nix" {}).overrideAttrs (old: {
+    doCheck = false;
+    nativeBuildInputs = lib.filter (p: (p.name or "") != "cargo-nextest-hook.sh") old.nativeBuildInputs;
+  });
 
   # The nixpkgs source path as plain text: no closure dependency.
   # Kept alive by the gcroot rule below instead.
@@ -46,23 +48,11 @@
     exec ${lib.getExe pkgs.handlr-regex} open "$@"
   '';
 
-  xdg-desktop-portal-rdmaless =
-    (pkgs.xdg-desktop-portal.override {
-      umockdev = pkgs.umockdev.override {
-        libpcap = pkgs.libpcap.override {
-          withRdma = false;
-        };
-      };
-    }).overrideAttrs
-    (old: {
-      buildInputs = builtins.filter (dep: dep != pkgs.flatpak) old.buildInputs;
-
-      mesonFlags =
-        old.mesonFlags
-        ++ [
-          "-Dflatpak-interfaces=disabled"
-        ];
-    });
+  monsw = pkgs.writeScriptBin "monsw" ''
+    #!${pkgs.busybox}/bin/ash
+    PATH=${lib.makeBinPath [pkgs.jq pkgs.libnotify]}:$PATH
+    ${builtins.readFile ../../wrappers/mango/monsw}
+  '';
 
   flakeRegistry = builtins.toFile "flake-registry.json" (
     builtins.toJSON {
@@ -97,15 +87,8 @@
       '';
   });
 
-  fixAppleDrm = pkgs.writeScriptBin "fix-apple-drm" ''
-    #!${pkgs.busybox}/bin/ash
-    ${pkgs.busybox}/bin/chown root:video /dev/dri/card2
-    ${pkgs.busybox}/bin/chmod 660 /dev/dri/card2
-  '';
-
   mangoAutologin = pkgs.writeScriptBin "mango-autologin" ''
     #!${pkgs.busybox}/bin/ash
-    ${config.providers.privileges.command} -n ${lib.getExe fixAppleDrm}
     exec ${wrappers.mango.session}
   '';
 
@@ -164,7 +147,11 @@
     volume=''${volume#0}
     volume=''${volume#0}
 
-    notify-send -c device -h string:x-dunst-stack-tag:volume "Volume" "Volume set to: $volume%"
+    bar=$volume
+    [ "$bar" -gt 100 ] && bar=100
+
+    notify-send -c device -h string:x-dunst-stack-tag:volume \
+      -h int:value:"$bar" "Volume" "Volume set to: $volume%"
   '';
 
   send-brightness-notif = pkgs.writeScriptBin "send-brightness-notif" ''
@@ -172,7 +159,8 @@
 
     brightnessctl set "$1"
     brightness=$(brightnessctl get -P)
-    notify-send -c device -h string:x-dunst-stack-tag:brightness "Brightness" "Brightness set to: $brightness%"
+    notify-send -c device -h string:x-dunst-stack-tag:brightness \
+      -h int:value:"$brightness" "Brightness" "Brightness set to: $brightness%"
   '';
 
   termfilechooser = pkgs.xdg-desktop-portal-termfilechooser.overrideAttrs (old: {
@@ -323,35 +311,16 @@ in {
 
   disabledModules = [
     # Only the units: the options in its default.nix are kept.
-    "${finix}/modules/security/wrappers/providers.services.nix"
-    "${finix}/modules/environment/path"
+    "${base}/modules/security/wrappers/providers.services.nix"
+    "${base}/modules/environment/path"
   ];
 
   # PID 1.
-  finit.enable = true;
+  init.finit.enable = true;
 
   # In flake setups, vendor directory must be set explicitly.
   hardware.asahi.enable = true;
   hardware.asahi.peripheralFirmwareDirectory = /boot/vendorfw;
-
-  finit.path = lib.mkForce [
-    config.programs.coreutils.package
-    config.finit.package
-
-    # required by finit on shutdown
-    pkgs.util-linux.mount
-
-    # for finit log rotation
-    pkgs.gzip
-  ];
-  finit.runlevel = 3;
-
-  # CURL_CA_BUNDLE is set by ginix's nix-daemon unit; the cgroup is finit-only.
-  finit.services.nix-daemon.cgroup = lib.mkForce {
-    performance = {
-      "pids.max" = 1048576; # Restrict nix-daemon to P-cores only.
-    };
-  };
 
   # Dbus is built without systemd, so it never sends READY=1: wait for its socket instead.
   providers.services.units.dbus.type.service.readiness = lib.mkForce [
@@ -455,6 +424,7 @@ in {
 
   boot.kernelParams = [
     "appledrm.show_notch=1"
+    "appledrm.unstable_edid=0" # HDMI EDID times out, delays card2.
     "zswap.enabled=1"
     "zswap.max_pool_percent=20"
   ];
@@ -474,6 +444,29 @@ in {
   boot.initrd.kernelModules = lib.mkForce [
     "mux_apple_display_crossbar"
   ];
+
+  # greetd needs the display: appledrm probes in stage 2.
+  providers.services.units.dev-dri-card2 = {
+    description = "the display's DRM node";
+    requires = config.providers.devices.lib.upTo "coldplugged";
+    type.oneshot.command = toString (pkgs.writeScript "wait-dev-dri-card2" ''
+      #!${pkgs.busybox}/bin/ash
+      ${pkgs.busybox}/bin/timeout 30 ${config.providers.services.lib.waitFor.path "/dev/dri/card2"} || true
+    '');
+  };
+  providers.services.units.greetd.requires = ["dev-dri-card2"];
+
+  # Coldplug only queues events, and switch_root kills a modprobe mid-probe (tps6598x, spi-hid).
+  providers.services.initrd.units.mdevd-settle = {
+    description = "wait for coldplug's module loads";
+    requires = ["mdevd-coldplug"];
+    type.oneshot.command = toString (pkgs.writeScript "mdevd-settle" ''
+      #!/bin/sh
+      timeout 10 sh -c 'while pidof modprobe || { sleep 0.1; pidof modprobe; }; do sleep 0.05; done' >/dev/null || true
+    '');
+  };
+  # The root mount, and so switch_root, wait for this.
+  providers.devices.initrdSettled = lib.mkForce ["mdevd-settle"];
 
   xdg.portal = {
     enable = true;
@@ -627,18 +620,16 @@ in {
   hardware.graphics.enable = true;
   hardware.graphics.package = mesaAsahi;
   hardware.graphics.extraPackages = [libva-v4l2-request];
-  hardware.firmware = [avd-fw];
+  hardware.firmware = [pkgs.avd-fw];
 
-  finit.services = {
-    speakersafetyd = {
-      enable = true;
-      description = "Apple Silicon Speaker Safety Interlock Daemon";
-      command = "${pkgs.speakersafetyd}/bin/speakersafetyd -c ${pkgs.speakersafetyd}/share/speakersafetyd";
-      # Finit-only: usr/audio is set and cleared at runtime by start-pipewire.
-      runlevel = "2345";
-      conditions = "usr/audio";
-    };
-  };
+  environment.etc."finit.d/speakersafetyd.conf".text = ''
+    service speakersafetyd {
+      description = "Apple Silicon Speaker Safety Interlock Daemon"
+      command = "${pkgs.speakersafetyd}/bin/speakersafetyd -c ${pkgs.speakersafetyd}/share/speakersafetyd"
+      runlevel = "2345"
+      conditions = { "usr/audio" }
+    }
+  '';
 
   environment.pathsToLink = [
     "/share/wireplumber"
@@ -646,30 +637,55 @@ in {
     "/share/mime"
   ];
 
+  # harmonix has no cgroup options (harmonix's own is just readiness, runlevel and PATH).
   # Thanks for the suggestion, BestInfinity.
-  finit.cgroups = {
-    init."cpuset.cpus" = "0-9";
+  environment.etc."finit.conf".source = lib.mkForce (pkgs.writeText "finit.conf" ''
+    readiness = "none"
+    runlevel = 3
+    environment {
+      PATH = "${lib.makeBinPath [
+      config.programs.coreutils.package
+      # harmonix's finit build, with its plugin path
+      (import "${base}/modules/init/finit/package.nix" {inherit config pkgs lib;})
+      # required by finit on shutdown
+      pkgs.util-linux.mount
+      # for finit log rotation
+      pkgs.gzip
+    ]}"
+    }
 
-    system = {
-      "cpuset.cpus" = "0-9";
-      "cpu.weight" = 100;
-    };
+    cgroup init {
+      cpuset.cpus = "0-9"
+    }
+    cgroup system {
+      cpuset.cpus = "0-9"
+      cpu.weight = 100
+    }
+    cgroup user {
+      cpuset.cpus = "0-9"
+      cpu.weight = 200
+    }
+    # E-cores.
+    cgroup background {
+      cpuset.cpus = "0-1"
+      cpu.weight = 20
+    }
+    # P-cores.
+    cgroup performance {
+      cpuset.cpus = "2-9"
+      cpu.weight = 100
+    }
+  '');
 
-    user = {
-      "cpuset.cpus" = "0-9";
-      "cpu.weight" = 200;
-    };
-
-    background = {
-      "cpuset.cpus" = "0-1"; # E-cores.
-      "cpu.weight" = 20;
-    };
-
-    performance = {
-      "cpuset.cpus" = "2-9"; # P-cores.
-      "cpu.weight" = 100;
-    };
-  };
+  # Restrict nix-daemon to P-cores only.
+  providers.services.units.nix-daemon.type.service.command = lib.mkForce (toString (pkgs.writeScript "nix-daemon" ''
+    #!${pkgs.busybox}/bin/ash
+    cg=/sys/fs/cgroup/performance/nix-daemon
+    mkdir -p "$cg"
+    echo 1048576 > "$cg/pids.max"
+    echo $$ > "$cg/cgroup.procs"
+    exec ${config.services.nix-daemon.package}/bin/nix-daemon --daemon
+  ''));
 
   environment.etc."ld-musl-aarch64.preload".source = muslPreload;
 
@@ -736,12 +752,6 @@ in {
     }
     {
       users = ["jagerroni"];
-      runAs = "root";
-      command = lib.getExe fixAppleDrm;
-      requirePassword = false;
-    }
-    {
-      users = ["jagerroni"];
       groups = [];
       runAs = "root";
       requirePassword = false;
@@ -777,6 +787,15 @@ in {
   security.pam.environment.NIX_PATH.default = "nixpkgs=flake:nixpkgs";
   security.pam.environment.MOZ_DISABLE_RDD_SANDBOX.default = "1";
   security.pam.environment.GC_INITIAL_HEAP_SIZE.default = "4G";
+
+  security.pam.environment.XCURSOR_PATH.default = [
+    "@{HOME}/.icons"
+    "@{HOME}/.local/share/icons"
+    "@{HOME}/.local/state/nix/profile/share/icons"
+    "@{HOME}/.nix-profile/share/icons"
+    "/etc/profiles/per-user/@{PAM_USER}/share/icons"
+    "/run/current-system/sw/share/icons"
+  ];
 
   security.wrappers.oo7-daemon = {
     owner = "root";
@@ -886,11 +905,13 @@ in {
         microfetch
         nnn
         micro
+        lazygit
         yash
         uutils-diffutils
         ;
 
       inherit
+        monsw
         xdg-open
         makoCustom
         oo7-server-fix
