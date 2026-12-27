@@ -1,0 +1,261 @@
+#!/bin/sh
+# monsw: alt-tab-style display switcher for mango.
+#
+#   monsw start    (Super+P) build the choices and select the entry after the
+#                  current layout.  The mango bind enters the "monsw" keymode
+#                  itself (see mango.conf), so a quick tap cannot beat this script.
+#   monsw next     move the selection forward
+#   monsw prev     move the selection back
+#   monsw commit   apply the selection, return to the default keymode
+#   monsw cancel   change nothing, return to the default keymode
+#
+# Choices are every non-empty combination of connected outputs, so the
+# empty "everything off" state is impossible by construction.  Applying a
+# choice enables outputs before disabling any, so at least one output stays
+# on at every step.
+#
+# Needs: mmsg, jq, notify-send (talking to mako).  Plain POSIX sh: runs
+# under busybox ash, dash or bash.
+#
+# Environment:
+#   MONSW_ALIASES   "eDP-1=Laptop HDMI-A-1=External"  display labels
+#   MONSW_CATEGORY  notification category (default: monsw)
+#   MONSW_TIMEOUT   ms the picker stays up between key presses (default: 5000)
+
+# Lists (output names, preset masks) are space-separated words and are split
+# on purpose; globbing is off so that is safe.
+# shellcheck disable=SC2086
+set -euf
+
+CATEGORY=${MONSW_CATEGORY:-monsw}
+TIMEOUT=${MONSW_TIMEOUT:-5000}
+DONE_TIMEOUT=1500
+
+rundir=${XDG_RUNTIME_DIR:-/tmp}
+state=$rundir/monsw.state
+lock=$rundir/monsw.lock
+
+# Each key press spawns a new process; serialise them so fast key presses
+# cannot interleave reads and writes of the state file.  mkdir is atomic, so
+# a lock directory works with any POSIX sh and needs no flock.  A holder runs
+# for milliseconds; a lock older than ~2 s means one was killed, so take it.
+_tries=0
+until mkdir "$lock" 2>/dev/null; do
+	_tries=$((_tries + 1))
+	if [ "$_tries" -ge 200 ]; then
+		rmdir "$lock" 2>/dev/null || true
+		_tries=0
+	fi
+	sleep 0.01 2>/dev/null || sleep 1
+done
+trap 'rmdir "$lock" 2>/dev/null' EXIT
+trap 'exit 1' HUP INT TERM
+
+# ---------------------------------------------------------------- helpers
+
+nth() { # nth INDEX WORD...  (0-based)
+	_i=$1
+	shift
+	shift "$_i"
+	printf '%s' "$1"
+}
+
+count() { echo $#; }
+
+popcount() {
+	_n=$1 _c=0
+	while [ "$_n" -gt 0 ]; do
+		_c=$((_c + (_n & 1)))
+		_n=$((_n >> 1))
+	done
+	echo "$_c"
+}
+
+escape() { # pango markup
+	printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+}
+
+label() {
+	for _a in ${MONSW_ALIASES:-}; do
+		case $_a in "$1="*)
+			printf '%s' "${_a#*=}"
+			return
+			;;
+		esac
+	done
+	printf '%s' "$1"
+}
+
+keymode() { mmsg dispatch "setkeymode,$1" >/dev/null 2>&1 || true; }
+
+# Prints "NAME ON" per output, ON being 1 or 0.  mango keeps disabled outputs
+# in the list with zeroed geometry; "active" only means focused.  Internal
+# panels (eDP*) sort first, the rest by name, so the order is stable.
+read_outputs() {
+	mmsg get all-monitors | jq -r '
+		.monitors
+		| sort_by((.name | startswith("eDP") | not), .name)[]
+		| "\(.name) \(if .width > 0 and .height > 0 then 1 else 0 end)"'
+}
+
+# Sets: names (space-separated), cur (bitmask of outputs that are on).
+scan() {
+	names='' cur=0 _bit=1
+	_out=$(read_outputs) || { echo "monsw: mmsg failed" >&2; exit 1; }
+	while read -r _name _on; do
+		[ -n "$_name" ] || continue
+		names="$names${names:+ }$_name"
+		[ "$_on" = 1 ] && cur=$((cur | _bit))
+		_bit=$((_bit << 1))
+	done <<EOF
+$_out
+EOF
+	[ -n "$names" ] || { echo "monsw: no outputs" >&2; exit 1; }
+}
+
+# Sets: presets (bitmasks, most outputs first, then by output order).
+build_presets() {
+	_n=$(count $names)
+	_max=$(((1 << _n) - 1))
+	presets=''
+	_pc=$_n
+	while [ "$_pc" -ge 1 ]; do
+		_m=1
+		while [ "$_m" -le "$_max" ]; do
+			[ "$(popcount "$_m")" -eq "$_pc" ] && presets="$presets${presets:+ }$_m"
+			_m=$((_m + 1))
+		done
+		_pc=$((_pc - 1))
+	done
+}
+
+describe() { # describe MASK -> "Laptop + External"
+	_d='' _i=0
+	for _name in $names; do
+		if [ $(($1 & (1 << _i))) -ne 0 ]; then
+			_d="$_d${_d:+ + }$(label "$_name")"
+		fi
+		_i=$((_i + 1))
+	done
+	printf '%s' "$_d"
+}
+
+save() {
+	printf "names='%s'\ncur=%s\npresets='%s'\nsel=%s\nnid=%s\n" \
+		"$names" "$cur" "$presets" "$sel" "${nid:-}" >"$state"
+}
+
+load() {
+	[ -f "$state" ] || return 1
+	# shellcheck disable=SC1090
+	. "$state"
+}
+
+notify() { # notify TIMEOUT SUMMARY BODY
+	# -r replaces the previous bubble instead of stacking a new one; -p
+	# prints the id to reuse next time.  If the old bubble has expired the
+	# server just makes a new one.
+	nid=$(notify-send -a monsw -c "$CATEGORY" -t "$1" -p \
+		${nid:+-r "$nid"} -- "$2" "$3" 2>/dev/null) || nid=''
+}
+
+show() {
+	_body='' _k=0
+	for _m in $presets; do
+		_t=$(escape "$(describe "$_m")")
+		[ "$_m" -eq "$cur" ] && _t="$_t (now)"
+		if [ "$_k" -eq "$sel" ]; then
+			_t="<b>&gt; $_t &lt;</b>"
+		fi
+		_body="$_body${_body:+
+}$_t"
+		_k=$((_k + 1))
+	done
+	notify "$TIMEOUT" "Displays" "$_body"
+}
+
+finish() { # finish MESSAGE
+	rm -f "$state"
+	notify "$DONE_TIMEOUT" "Displays" "$1"
+}
+
+# --------------------------------------------------------------- commands
+
+cmd_start() {
+	nid=''
+	load || true # keep the old notification id, if any
+	scan
+	build_presets
+	_len=$(count $presets)
+	_pos=0 _k=0
+	for _m in $presets; do
+		[ "$_m" -eq "$cur" ] && _pos=$_k
+		_k=$((_k + 1))
+	done
+	sel=$(((_pos + 1) % _len))
+	show
+	save # after show: it records the notification id
+}
+
+cmd_step() { # cmd_step +1|-1
+	if ! load; then
+		keymode default # stale keymode with no picker: unstick
+		exit 0
+	fi
+	_len=$(count $presets)
+	sel=$(((sel + $1 + _len) % _len))
+	show
+	save
+}
+
+cmd_commit() {
+	keymode default
+	load || exit 0
+	want=$(nth "$sel" $presets)
+	_saved=$names
+	scan
+	if [ "$names" != "$_saved" ]; then
+		finish "Outputs changed, nothing applied"
+		exit 0
+	fi
+	if [ "$want" -eq "$cur" ]; then
+		finish "$(escape "$(describe "$want")") (unchanged)"
+		exit 0
+	fi
+	# Enable first, then disable: never zero outputs on, even briefly.
+	_i=0
+	for _name in $names; do
+		_b=$((1 << _i))
+		if [ $((want & _b)) -ne 0 ] && [ $((cur & _b)) -eq 0 ]; then
+			mmsg dispatch "enable_monitor,$_name" >/dev/null
+		fi
+		_i=$((_i + 1))
+	done
+	_i=0
+	for _name in $names; do
+		_b=$((1 << _i))
+		if [ $((want & _b)) -eq 0 ] && [ $((cur & _b)) -ne 0 ]; then
+			mmsg dispatch "disable_monitor,$_name" >/dev/null
+		fi
+		_i=$((_i + 1))
+	done
+	finish "$(escape "$(describe "$want")")"
+}
+
+cmd_cancel() {
+	keymode default
+	load || exit 0
+	finish "Cancelled"
+}
+
+case ${1:-} in
+start) cmd_start ;;
+next) cmd_step 1 ;;
+prev) cmd_step -1 ;;
+commit) cmd_commit ;;
+cancel) cmd_cancel ;;
+*)
+	echo "usage: monsw start|next|prev|commit|cancel" >&2
+	exit 2
+	;;
+esac
