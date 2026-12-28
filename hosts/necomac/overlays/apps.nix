@@ -46,6 +46,9 @@ in {
   # m1n1 builds its own bare-metal rustc, reuse cached.
   m1n1 = stock.m1n1;
 
+  # Shader compilers for mesaAsahi, build-time only.
+  mesaTools = stock.mesa.cross_tools;
+
   # Use the cached Perl.
   libxcrypt = prev.libxcrypt.overrideAttrs (old: {
     nativeBuildInputs = dropNamed ["perl"] (old.nativeBuildInputs or []) ++ [stock.perl];
@@ -77,6 +80,8 @@ in {
         nix-flake-tests = dummyTests;
         nix-functional-tests = null;
         nix-manual = dummyNixManual;
+
+        boost = final.boost193.override {enableIcu = false;};
 
         nix-store = old.nix-store.override {
           withAWS = false;
@@ -114,7 +119,6 @@ in {
     env = (old.env or {}) // {CARGO_PROFILE_RELEASE_LTO = "fat";};
   });
 
-  oo7-server = prev.oo7-server.overrideAttrs smallRelease;
   oo7-portal = prev.oo7-portal.overrideAttrs smallRelease;
   uutils-diffutils = prev.uutils-diffutils.overrideAttrs smallRelease;
 
@@ -163,22 +167,11 @@ in {
     enableSystemd = false;
   };
 
-  # Trim further from X11 and wrapper.
   discordo =
     (prev.discordo.override {
       wl-clipboard = final.stash-clipboard;
-      buildGoModule = final.buildGo127Module;
     }).overrideAttrs (old: {
-      version = "0-unstable-2026-10-27";
-      src = final.fetchFromGitHub {
-        owner = "ayn2op";
-        repo = "discordo";
-        rev = "9836b13d738458ecd35d8907a004004e04e27d55";
-        hash = "sha256-1naeAZemSJlrubtE8zB/B/T8y3oDM4NN4qctWGXRcD0=";
-      };
-      vendorHash = "sha256-w6+PviH2olyPw6CxbA6U3VGEk9YKBbrNptFT0QGj6e4=";
       buildInputs = [];
-      nativeBuildInputs = dropNamed ["make-wrapper-hook" "makeWrapper"] (old.nativeBuildInputs or []);
       doCheck = false;
     });
 
@@ -280,4 +273,178 @@ in {
 
     meta = prev.noto-fonts-color-emoji.meta;
   };
+
+  tack-master = (final.callPackage "${sources.tack}/nix/package.nix" {}).overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [final.pkg-config];
+    buildInputs = (old.buildInputs or []) ++ [final.zstd];
+  });
+
+  nh-master = (final.callPackage "${sources.nh}/package.nix" {}).overrideAttrs (old: {
+    doCheck = false;
+    nativeBuildInputs = lib.filter (p: (p.name or "") != "cargo-nextest-hook.sh") old.nativeBuildInputs;
+  });
+
+  # https://github.com/emersion/xdg-desktop-portal-wlr/issues/395 still helps it seems.
+  xdg-desktop-portal-wlr = prev.xdg-desktop-portal-wlr.overrideAttrs (old: {
+    postPatch =
+      (old.postPatch or "")
+      + ''
+        substituteInPlace include/pipewire_screencast.h \
+          --replace-fail '#define XDPW_PWR_BUFFERS 2' \
+                         '#define XDPW_PWR_BUFFERS 4' \
+          --replace-fail '#define XDPW_PWR_BUFFERS_MIN 2' \
+                         '#define XDPW_PWR_BUFFERS_MIN 4'
+      '';
+  });
+
+  xdg-desktop-portal-termfilechooser = prev.xdg-desktop-portal-termfilechooser.overrideAttrs (old: {
+    nativeBuildInputs =
+      (old.nativeBuildInputs or [])
+      ++ [
+        final.makeWrapper
+      ];
+
+    postInstall =
+      (old.postInstall or "")
+      + ''
+        wrapProgram \
+          "$out/share/xdg-desktop-portal-termfilechooser/nnn-wrapper.sh" \
+          --prefix PATH : ${
+          lib.makeBinPath [
+            final.nnn
+            final.busybox
+          ]
+        }
+
+        mkdir -p "$out/etc/xdg/xdg-desktop-portal-termfilechooser"
+
+        cat > "$out/etc/xdg/xdg-desktop-portal-termfilechooser/config" <<EOF
+        [filechooser]
+        cmd=$out/share/xdg-desktop-portal-termfilechooser/nnn-wrapper.sh
+        default_dir=\$HOME
+        env=TERMCMD=foot -T nnn-filechooser
+        open_mode=suggested
+        save_mode=last
+        EOF
+      '';
+  });
+
+  oo7-server = (prev.oo7-server.overrideAttrs smallRelease).overrideAttrs (old: {
+    postPatch = ''
+      		substituteInPlace src/capability.rs \
+      		  --replace-fail 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE' \
+      		  				 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE | MlockAllFlags::ONFAULT'
+    '';
+  });
+
+  mesaAsahi =
+    (final.mesa.override {
+      vulkanDrivers = ["asahi"];
+
+      galliumDrivers = [
+        "asahi"
+      ];
+
+      vulkanLayers = [
+        "device-select"
+      ];
+
+      eglPlatforms = [
+        "wayland"
+      ];
+
+      enablePatentEncumberedCodecs = false;
+      withValgrind = false;
+
+      udev = final.libudev-zero;
+    }).overrideAttrs
+    (old: {
+      buildInputs = builtins.filter (
+        p:
+          !(
+            lib.isDerivation p
+            && builtins.elem (lib.getName p) [
+              "libx11"
+              "libxext"
+              "libxxf86vm"
+              "libxcb"
+              "libxshmfence"
+              "libxrandr"
+              "libxfixes"
+              "libxrender"
+              "xorgproto"
+              # Only for LLVM.
+              "clang-wrapper"
+              "clang"
+              "llvm"
+              "mesa-libclc"
+              "SPIRV-LLVM-Translator"
+            ]
+          )
+      ) (old.buildInputs or []);
+
+      nativeBuildInputs = old.nativeBuildInputs ++ [final.mesaTools];
+      preConfigure = "";
+
+      mesonFlags =
+        map (
+          flag:
+            if lib.hasPrefix "-Dtools=" flag
+            then "-Dtools="
+            else if lib.hasPrefix "-Dintel-rt=" flag
+            then "-Dintel-rt=disabled"
+            else if lib.hasPrefix "-Dteflon=" flag
+            then "-Dteflon=false"
+            else if lib.hasPrefix "-Dgallium-rusticl=" flag
+            then "-Dgallium-rusticl=false"
+            else if lib.hasPrefix "-Dgallium-extra-hud=" flag
+            then "-Dgallium-extra-hud=false"
+            else flag
+        ) (lib.filter (flag:
+            !(lib.any (p: lib.hasPrefix p flag) [
+              "-Dgallium-rusticl-enable-drivers="
+              "-Dclang-libdir="
+              "-Dinstall-mesa-clc="
+              "-Dinstall-precomp-compiler="
+            ]))
+          old.mesonFlags)
+        ++ [
+          "-Dgallium-va=disabled"
+          "-Dglx=disabled"
+          "-Dxlib-lease=disabled"
+          "-Dllvm=disabled"
+          "-Dmesa-clc=system"
+          "-Dprecomp-compiler=system"
+        ];
+
+      postInstall =
+        (old.postInstall or "")
+        + ''
+          rm -rf "$opencl/etc/OpenCL"
+          mkdir -p "$spirv2dxil" "$opencl" "$cross_tools"
+        '';
+
+      postFixup =
+        lib.replaceStrings
+        ["$out/lib/libgallium*.so $opencl/lib/libRusticlOpenCL.so"]
+        ["$out/lib/libgallium*.so"]
+        (old.postFixup or "");
+    });
+
+  rtkit = prev.rtkit.overrideAttrs (old: {
+    postPatch =
+      (old.postPatch or "")
+      + lib.optionalString final.stdenv.hostPlatform.isMusl ''
+              substituteInPlace rtkit-daemon.c \
+                --replace-fail \
+                  '#include <sys/resource.h>' \
+                  '#include <sys/resource.h>
+        #include <sys/syscall.h>
+
+        #define sched_getscheduler(pid) \
+          syscall(SYS_sched_getscheduler, (pid))
+        #define sched_setscheduler(pid, policy, param) \
+          syscall(SYS_sched_setscheduler, (pid), (policy), (param))'
+      '';
+  });
 }

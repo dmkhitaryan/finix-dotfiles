@@ -1,6 +1,6 @@
 final: prev: let
   inherit (prev) lib;
-  inherit (import ./lib.nix lib) isClang dropNamed dropPkgs dropOutputs replaceFlags addCflags useBasu noCheck testsOff;
+  inherit (import ./lib.nix lib) isClang dropNamed dropPkgs dropOutputs replaceFlags addCflags englishOnly useBasu noCheck testsOff;
 
   noDoc = replaceFlags ["-Ddoc="] ["-Ddoc=disabled"];
 
@@ -359,7 +359,26 @@ in {
     x11Support = false;
   };
 
-  gtk3 =
+  glib = englishOnly prev.glib;
+  isocodes = englishOnly prev.isocodes;
+  gsettings-desktop-schemas = englishOnly prev.gsettings-desktop-schemas;
+  xkeyboard-config = englishOnly prev.xkeyboard-config;
+
+  libheif = prev.libheif.overrideAttrs (old: {
+    buildInputs = dropNamed ["x265"] old.buildInputs;
+  });
+
+  cozette = prev.cozette.overrideAttrs (old: {
+    # Only keep CozetteVector w/  bold.
+    postFixup =
+      (old.postFixup or "")
+      + ''
+        find $out/share -type f ! -path '*/opentype/CozetteVector*' -delete
+        find $out/share -type d -empty -delete
+      '';
+  });
+
+  gtk3 = englishOnly (
     (prev.gtk3.override {
       x11Support = false;
       xineramaSupport = false;
@@ -367,7 +386,8 @@ in {
       libepoxy = final.libepoxy;
       gettext = null;
     }).overrideAttrs
-    (noGtkDoc "-Dgtk_doc=false");
+    (noGtkDoc "-Dgtk_doc=false")
+  );
 
   libglvnd = prev.libglvnd.overrideAttrs (old: {
     buildInputs = dropNamed ["libx11" "libxext" "xorgproto"] (old.buildInputs or []);
@@ -396,12 +416,17 @@ in {
   imv =
     (prev.imv.override {
       withWindowSystem = "wayland";
+      # Much smaller than ICU.
+      icu = final.libgrapheme;
     }).overrideAttrs (old: {
       # Man pages pull asciidoc (and thus python).
       nativeBuildInputs = dropNamed ["asciidoc"] (old.nativeBuildInputs or []);
-      mesonFlags = replaceFlags ["-Dman="] ["-Dman=disabled"] (old.mesonFlags or []);
+      mesonFlags = replaceFlags ["-Dman="] ["-Dman=disabled" "-Dunicode=grapheme"] (old.mesonFlags or []);
       outputs = dropOutputs ["doc" "man"] (old.outputs or []);
     });
+
+  # ICU is only for non-Gregorian repeat rules.
+  libical = prev.libical.override {icu = null;};
 
   orc = prev.orc.override {
     buildDevDoc = false;
@@ -649,9 +674,9 @@ in {
     coreutils = final.busybox;
   };
 
-  cups = prev.cups.override {
+  cups = englishOnly (prev.cups.override {
     coreutils = final.busybox;
-  };
+  });
 
   perl = prev.perl.override {
     coreutils = final.busybox;
@@ -801,7 +826,7 @@ in {
         runHook preConfigure
 
         make $makeFlags config \
-          SUB_FEATURES="ui standalone launcher xdg jack pipewire gst clap ladspa vst2"
+          SUB_FEATURES="ui standalone launcher xdg jack pipewire gst clap ladspa vst2 vst3"
 
         runHook postConfigure
       '';
@@ -840,6 +865,7 @@ in {
       withRubberband = false;
       withSvtav1 = false;
       withX264 = false;
+      withX265 = false;
       withXvid = false;
       withMp3lame = false;
       withAom = false;
@@ -873,53 +899,14 @@ in {
     testsOff;
 
   linux-firmware = prev.linux-firmware.overrideAttrs (old: {
-    postInstall = let
-      unused = [
-        "amdgpu"
-        "radeon"
-        "nvidia"
-        "i915"
-        "intel"
-        "mediatek"
-        "ath10k"
-        "ath11k"
-        "ath12k"
-        "ath9k_htc"
-        "mrvl"
-        "rtlwifi"
-        "rtw88"
-        "rtw89"
-        "ti-connectivity"
-        "qcom"
-        "mellanox"
-        "microchip"
-        "cavium"
-        "netronome"
-        "qed"
-        "liquidio"
-        "inside-secure"
-        "ueagle-atm"
-        "av7110"
-        "cirrus"
-        "sof"
-        "dell"
-        "lenovo"
-        "amdnpu"
-        "ql2900"
-        "xe"
-        "ti"
-        "rtl_bt"
-        "dsp56k"
-      ];
-    in
+    # Only for USB Ethernet adapters.
+    postInstall =
       (old.postInstall or "")
       + ''
-        rm -rf ${lib.concatMapStringsSep " " (n: "$out/lib/firmware/${n}") unused}
-        rm -f $out/lib/firmware/iwlwifi-*
+        find $out/lib/firmware -mindepth 1 -maxdepth 1 ! -name rtl_nic -exec rm -rf {} +
 
         # Clean up dangling WHENCE symlinks.
         find -L $out/lib/firmware -type l -delete
-        find $out/lib/firmware -type d -empty -delete
       '';
   });
 }

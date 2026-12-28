@@ -25,6 +25,18 @@ lib: rec {
         };
     });
 
+  englishOnly = pkg:
+    pkg.overrideAttrs (old: {
+      postFixup =
+        (old.postFixup or "")
+        + ''
+          for o in $(getAllOutputNames); do
+            [ -d "''${!o}/share/locale" ] || continue
+            find "''${!o}/share/locale" -mindepth 1 -maxdepth 1 ! -name 'en*' -exec rm -rf {} +
+          done
+        '';
+    });
+
   useBasu =
     replaceFlags
     ["-Dsd-bus-provider=" "-Dsystemd="]

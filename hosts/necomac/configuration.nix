@@ -14,17 +14,7 @@
     udevPkg = pkgs.libudev-zero;
   };
   libva-v4l2-request = pkgs.callPackage ../../packages/libva-v4l2-request {};
-  endcord = pkgs.callPackage ../../packages/endcord {};
   makoCustom = pkgs.callPackage ../../packages/mako {};
-  tack-master = (pkgs.callPackage "${sources.tack}/nix/package.nix" {}).overrideAttrs (old: {
-    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.pkg-config];
-    buildInputs = (old.buildInputs or []) ++ [pkgs.zstd];
-  });
-  nh-master = (pkgs.callPackage "${sources.nh}/package.nix" {}).overrideAttrs (old: {
-    doCheck = false;
-    nativeBuildInputs = lib.filter (p: (p.name or "") != "cargo-nextest-hook.sh") old.nativeBuildInputs;
-  });
-
   # The nixpkgs source path as plain text: no closure dependency.
   # Kept alive by the gcroot rule below instead.
   nixpkgsLock = (builtins.fromJSON (builtins.readFile ../../.tack/pins.lock.json)).nixpkgs;
@@ -40,10 +30,6 @@
 
   xdg-open = pkgs.writeScriptBin "xdg-open" ''
     #!${pkgs.busybox}/bin/ash
-
-    printf '%s\n' "$@" >> /tmp/xdg-open.args
-    ls -l "$1" >> /tmp/xdg-open.args 2>&1
-    file "$1" >> /tmp/xdg-open.args 2>&1
 
     exec ${lib.getExe pkgs.handlr-regex} open "$@"
   '';
@@ -73,19 +59,6 @@
       ];
     }
   );
-
-  # https://github.com/emersion/xdg-desktop-portal-wlr/issues/395 still helps it seems.
-  xdg-desktop-portal-wlr = pkgs.xdg-desktop-portal-wlr.overrideAttrs (old: {
-    postPatch =
-      (old.postPatch or "")
-      + ''
-        substituteInPlace include/pipewire_screencast.h \
-          --replace-fail '#define XDPW_PWR_BUFFERS 2' \
-                         '#define XDPW_PWR_BUFFERS 4' \
-          --replace-fail '#define XDPW_PWR_BUFFERS_MIN 2' \
-                         '#define XDPW_PWR_BUFFERS_MIN 4'
-      '';
-  });
 
   mangoAutologin = pkgs.writeScriptBin "mango-autologin" ''
     #!${pkgs.busybox}/bin/ash
@@ -162,139 +135,6 @@
     notify-send -c device -h string:x-dunst-stack-tag:brightness \
       -h int:value:"$brightness" "Brightness" "Brightness set to: $brightness%"
   '';
-
-  termfilechooser = pkgs.xdg-desktop-portal-termfilechooser.overrideAttrs (old: {
-    nativeBuildInputs =
-      (old.nativeBuildInputs or [])
-      ++ [
-        pkgs.makeWrapper
-      ];
-
-    postInstall =
-      (old.postInstall or "")
-      + ''
-        wrapProgram \
-          "$out/share/xdg-desktop-portal-termfilechooser/nnn-wrapper.sh" \
-          --prefix PATH : ${
-          lib.makeBinPath [
-            pkgs.nnn
-            pkgs.busybox
-          ]
-        }
-
-        mkdir -p "$out/etc/xdg/xdg-desktop-portal-termfilechooser"
-
-        cat > "$out/etc/xdg/xdg-desktop-portal-termfilechooser/config" <<EOF
-        [filechooser]
-        cmd=$out/share/xdg-desktop-portal-termfilechooser/nnn-wrapper.sh
-        default_dir=\$HOME
-        env=TERMCMD=foot -T nnn-filechooser
-        open_mode=suggested
-        save_mode=last
-        EOF
-      '';
-  });
-
-  oo7-server-fix = pkgs.oo7-server.overrideAttrs (old: {
-    postPatch = ''
-      		substituteInPlace src/capability.rs \
-      		  --replace-fail 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE' \
-      		  				 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE | MlockAllFlags::ONFAULT'
-    '';
-  });
-
-  mesaAsahi =
-    (pkgs.mesa.override {
-      vulkanDrivers = ["asahi"];
-
-      galliumDrivers = [
-        "asahi"
-        "llvmpipe"
-      ];
-
-      vulkanLayers = [
-        "device-select"
-      ];
-
-      eglPlatforms = [
-        "wayland"
-      ];
-
-      enablePatentEncumberedCodecs = false;
-      withValgrind = false;
-
-      udev = pkgs.libudev-zero;
-    }).overrideAttrs
-    (old: {
-      buildInputs = builtins.filter (
-        p:
-          !(
-            lib.isDerivation p
-            && builtins.elem (lib.getName p) [
-              "libx11"
-              "libxext"
-              "libxxf86vm"
-              "libxcb"
-              "libxshmfence"
-              "libxrandr"
-              "libxfixes"
-              "libxrender"
-              "xorgproto"
-            ]
-          )
-      ) (old.buildInputs or []);
-
-      mesonFlags =
-        map (
-          flag:
-            if lib.hasPrefix "-Dtools=" flag
-            then "-Dtools="
-            else if lib.hasPrefix "-Dintel-rt=" flag
-            then "-Dintel-rt=disabled"
-            else if lib.hasPrefix "-Dteflon=" flag
-            then "-Dteflon=false"
-            else if lib.hasPrefix "-Dgallium-rusticl=" flag
-            then "-Dgallium-rusticl=false"
-            else if lib.hasPrefix "-Dgallium-extra-hud=" flag
-            then "-Dgallium-extra-hud=false"
-            else flag
-        ) (lib.filter (flag: !(lib.hasPrefix "-Dgallium-rusticl-enable-drivers=" flag)) old.mesonFlags)
-        ++ [
-          "-Dgallium-va=disabled"
-          "-Dglx=disabled"
-          "-Dxlib-lease=disabled"
-        ];
-
-      postInstall =
-        (old.postInstall or "")
-        + ''
-          rm -rf "$opencl/etc/OpenCL"
-          mkdir -p "$spirv2dxil" "$opencl"
-        '';
-
-      postFixup =
-        lib.replaceStrings
-        ["$out/lib/libgallium*.so $opencl/lib/libRusticlOpenCL.so"]
-        ["$out/lib/libgallium*.so"]
-        (old.postFixup or "");
-    });
-
-  rtkitMusl = pkgs.rtkit.overrideAttrs (old: {
-    postPatch =
-      (old.postPatch or "")
-      + lib.optionalString pkgs.stdenv.hostPlatform.isMusl ''
-              substituteInPlace rtkit-daemon.c \
-                --replace-fail \
-                  '#include <sys/resource.h>' \
-                  '#include <sys/resource.h>
-        #include <sys/syscall.h>
-
-        #define sched_getscheduler(pid) \
-          syscall(SYS_sched_getscheduler, (pid))
-        #define sched_setscheduler(pid, policy, param) \
-          syscall(SYS_sched_setscheduler, (pid), (policy), (param))'
-      '';
-  });
 
   # rpmalloc for musl programs (patches/musl-preload-file.patch).
   muslPreload = pkgs.writeText "ld-musl-aarch64.preload" ''
@@ -475,9 +315,9 @@ in {
     #package = xdg-desktop-portal-rdmaless;
     portals = [
       pkgs.xdg-desktop-portal-gtk
-      xdg-desktop-portal-wlr
+      pkgs.xdg-desktop-portal-wlr
       pkgs.oo7-portal
-      termfilechooser
+      pkgs.xdg-desktop-portal-termfilechooser
     ];
   };
 
@@ -527,7 +367,7 @@ in {
 
   services.dbus.packages = [
     pkgs.dconf
-    oo7-server-fix
+    pkgs.oo7-server
   ];
 
   fonts.fontconfig = {
@@ -535,7 +375,7 @@ in {
     defaultFonts = {
       serif = ["Iosevka"];
       sansSerif = ["Iosevka"];
-      monospace = ["Cozette"];
+      monospace = ["CozetteVector"];
     };
   };
 
@@ -565,7 +405,7 @@ in {
     iwd.enable = true;
     seatd.enable = true;
     rtkit.enable = true;
-    rtkit.package = rtkitMusl;
+    rtkit.package = pkgs.rtkit;
     # https://github.com/finix-community/finix/blob/37c6c49aac1ba686fc7b4def599e6a0a7e3ef0bc/modules/services/rtkit/default.nix#L42-L44
     rtkit.extraGroups = [config.services.seatd.group];
 
@@ -620,7 +460,7 @@ in {
   };
 
   hardware.graphics.enable = true;
-  hardware.graphics.package = mesaAsahi;
+  hardware.graphics.package = pkgs.mesaAsahi;
   hardware.graphics.extraPackages = [libva-v4l2-request];
   hardware.firmware = [pkgs.avd-fw];
 
@@ -815,7 +655,7 @@ in {
     owner = "root";
     group = "root";
     capabilities = "cap_ipc_lock=ep";
-    source = "${oo7-server-fix}/libexec/oo7-daemon";
+    source = "${pkgs.oo7-server}/libexec/oo7-daemon";
   };
 
   security.pam.services.greetd.text = lib.mkForce ''
@@ -889,19 +729,21 @@ in {
         (pkgs)
         nil
         alejandra
-        wget
+        curl
         imv
         shared-mime-info
         gitMinimal
         iputils
         iwmenu
-        iproute2
         libnotify
         stash-clipboard
         foot
         adwaita-icon-theme
         handlr-regex
         oo7-portal
+        oo7-server
+        nh-master
+        tack-master
         asahi-audio
         alsa-ucm-conf-asahi
         speakersafetyd
@@ -919,7 +761,6 @@ in {
         microfetch
         nnn
         micro
-        lazygit
         yash
         uutils-diffutils
         ;
@@ -928,14 +769,11 @@ in {
         monsw
         xdg-open
         makoCustom
-        oo7-server-fix
         nnn-foot
         start-pipewire
         start-webcamera
         send-volume-notif
         send-brightness-notif
-        tack-master
-        nh-master
         ;
     }
     ++ [

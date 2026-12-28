@@ -3,8 +3,7 @@
   pkgs,
   lib,
   ...
-}:
-{
+}: {
   config = lib.mkIf config.hardware.asahi.enable {
     assertions = lib.mkIf config.hardware.asahi.extractPeripheralFirmware [
       {
@@ -18,31 +17,33 @@
 
     hardware.firmware =
       lib.mkIf
-        (
-          (config.hardware.asahi.peripheralFirmwareDirectory != null)
-          && config.hardware.asahi.extractPeripheralFirmware
-        )
-        [
-          (pkgs.stdenv.mkDerivation {
-            name = "asahi-peripheral-firmware";
+      (
+        (config.hardware.asahi.peripheralFirmwareDirectory != null)
+        && config.hardware.asahi.extractPeripheralFirmware
+      )
+      [
+        (pkgs.stdenv.mkDerivation {
+          name = "asahi-peripheral-firmware";
 
-            nativeBuildInputs = [
-              pkgs.cpio
-            ];
+          nativeBuildInputs = [
+            pkgs.cpio
+          ];
 
-            buildCommand = ''
-              f=${config.hardware.asahi.peripheralFirmwareDirectory}/firmware.cpio
-              if [ ! -f $f ]; then
-                echo "firmware.cpio missing from peripheralFirmwareDirectory!"
-                exit 1
-              fi
-              cat $f | cpio -id --quiet --no-absolute-filenames
+          buildCommand = ''
+            f=${config.hardware.asahi.peripheralFirmwareDirectory}/firmware.cpio
+            if [ ! -f $f ]; then
+              echo "firmware.cpio missing from peripheralFirmwareDirectory!"
+              exit 1
+            fi
+            cat $f | cpio -id --quiet --no-absolute-filenames
 
-              mkdir -p $out/lib/firmware
-              mv vendorfw/* $out/lib/firmware
-            '';
-          })
-        ];
+            mkdir -p $out/lib/firmware
+            mv vendorfw/* $out/lib/firmware
+
+            find $out/lib/firmware/brcm -mindepth 1 ! -name '*apple,maldives*' -delete
+          '';
+        })
+      ];
   };
 
   options.hardware.asahi = {
