@@ -14,18 +14,18 @@
     "type": "github",
     "owner": "finix-community",
     "repo": "finix",
-    "rev": "d5349d0881f113fdcd71fff3b12e5ee4351a7b41",
-    "narHash": "sha256-SWAEyiBcq9vVIIKxnaeq23O48yaepXWcyGEOeOHs9l4=",
-    "lastModified": 1798072049,
+    "rev": "4d5b1c81a698e4e1408d5157a0799f8cc956786b",
+    "narHash": "sha256-+WAZ32uPCplGDv4SQSZ0hRNzSWmj0eAo/IfXO5Mfkj8=",
+    "lastModified": 1798415836,
     "public": true
   },
   "finix-community": {
     "type": "github",
     "owner": "finix-community",
     "repo": "community-modules",
-    "rev": "439e7c453ce170ebdf164595b731311c72269374",
-    "narHash": "sha256-yM4+nwXHhWuA5Ky5MwrL5O0p2XZnOw5hlFO4Z6i2uQ4=",
-    "lastModified": 1797697106,
+    "rev": "697bd88de0d6f45609bfae48cd56859a706f43fc",
+    "narHash": "sha256-3O+C4s1b4bY/geFv/VKXd0cV4+51DJ7XM6AFUUsJ6Gg=",
+    "lastModified": 1798391671,
     "public": true
   },
   "finix-test": {
@@ -40,26 +40,26 @@
     "type": "github",
     "owner": "harmonix-community",
     "repo": "harmonix",
-    "rev": "bea58e182daf1517949c1d612ef098316261868b",
-    "narHash": "sha256-s6pPRX8MqJ+YKopFWoOCtMPpqY8KfGqhH84uvcOAIrM=",
-    "lastModified": 1798306702,
+    "rev": "c5d4c6b6b3ac968bfa401a26331ae87c0f97b6f5",
+    "narHash": "sha256-252jKmMD6C+QJZIBaeEDYjUegXpr/U7sUJMQrrDe+/o=",
+    "lastModified": 1798470083,
     "public": true
   },
   "nh": {
     "type": "github",
     "owner": "nix-community",
     "repo": "nh",
-    "rev": "83dd54a7ca29ee8f3fe3076fe76fd3cb061bdcdf",
-    "narHash": "sha256-nWhle4awlRLpZNuRTjfIQrbaALmeZ+gGRRwyj3sxkvU=",
-    "lastModified": 1796923519,
+    "rev": "fd7e14d11f49e4ed967bae1c6cf3eb4d37037611",
+    "narHash": "sha256-dRqZB1wlU8QTi/ufgXDXTmIwVRvU6ZZDbBQLtMdudq8=",
+    "lastModified": 1798304422,
     "public": true
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1151133.c6886d43ba48/nixexprs.tar.zst?lastModified=1798117420&rev=c6886d43ba48ee635b6fdd0959ce725b4d72efd2",
-    "rev": "c6886d43ba48ee635b6fdd0959ce725b4d72efd2",
-    "narHash": "sha256-Pp3EfeqvOS99ah6ToPRxaZVO2Nim5IKTtqP9lajY4mE=",
-    "lastModified": 1798117420
+    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1152040.dc6ea0273c33/nixexprs.tar.zst?lastModified=1798263493&rev=dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0",
+    "rev": "dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0",
+    "narHash": "sha256-9Dq2kXFTMP0NRAIMPKDtOyJBb7jVfp2XY1SnJJqWc7g=",
+    "lastModified": 1798263493
   },
   "optimized-routines": {
     "type": "github",
