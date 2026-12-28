@@ -1,5 +1,0 @@
-   --- /dev/null
-   +++ b/arch/arm64/configs/necomac.config
-   @@ -0,0 +1,2 @@
-   +CONFIG_APPLE_SART=y
-   +CONFIG_NVME_APPLE=y

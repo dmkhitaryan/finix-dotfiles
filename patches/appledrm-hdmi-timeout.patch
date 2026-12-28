@@ -1,0 +1,7 @@
+--- a/drivers/gpu/drm/apple/dcp.c
++++ b/drivers/gpu/drm/apple/dcp.c
+@@ -358,3 +358,3 @@
+ 
+-#define DPTX_CONNECT_TIMEOUT msecs_to_jiffies(2000)
++#define DPTX_CONNECT_TIMEOUT msecs_to_jiffies(dcp->connector_type == DRM_MODE_CONNECTOR_HDMIA ? 200 : 2000)
+ 

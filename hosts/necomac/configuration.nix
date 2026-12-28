@@ -119,7 +119,7 @@
     taskset 0x3 /run/current-system/sw/bin/pipewire &
 
     until [ -S "$XDG_RUNTIME_DIR/pipewire-0" ]; do
-      sleep 1
+      sleep 0.05
     done
 
     taskset 0x3 /run/current-system/sw/bin/wireplumber &
@@ -128,7 +128,7 @@
     until wpctl status -n 2>/dev/null \
       | grep -qE 'alsa_output\..*\[vol:'
     do
-      sleep 1
+      sleep 0.2
     done
 
     /run/wrappers/bin/doas -n \
@@ -305,6 +305,7 @@ in {
     ./hardware-configuration.nix
     ./apple-silicon-support
     ../../modules/security/wrappers
+    ../../modules/environment/etc
     ../../modules/environment/path
     ../../packages/limine-install
   ];
@@ -312,6 +313,7 @@ in {
   disabledModules = [
     # Only the units: the options in its default.nix are kept.
     "${base}/modules/security/wrappers/providers.services.nix"
+    "${base}/modules/environment/etc" # Forks less on boot.
     "${base}/modules/environment/path"
   ];
 
@@ -437,8 +439,8 @@ in {
     }
 
     {
-      name = "necomac-builtin";
-      patch = ../../patches/necomac-builtin.patch;
+      name = "appledrm-hdmi-timeout";
+      patch = ../../patches/appledrm-hdmi-timeout.patch; # HDMI held up card2 for 2s.
     }
   ];
   boot.initrd.kernelModules = lib.mkForce [
@@ -631,6 +633,19 @@ in {
     }
   '';
 
+  environment.etc."syslog.conf".source = pkgs.writeText "syslog.conf" ''
+    auth,authpriv.*          /var/log/auth.log
+    *.*;auth,authpriv.none  -/var/log/syslog
+    kern.*                  -/var/log/kern.log
+    *.=emerg                *
+
+    secure_mode 1
+    rotate_size 5M
+    rotate_count 5
+
+    include /etc/syslog.d/*.conf
+  '';
+
   environment.pathsToLink = [
     "/share/wireplumber"
     "/share/icons"
@@ -641,7 +656,6 @@ in {
   # Thanks for the suggestion, BestInfinity.
   environment.etc."finit.conf".source = lib.mkForce (pkgs.writeText "finit.conf" ''
     readiness = "none"
-    runlevel = 3
     environment {
       PATH = "${lib.makeBinPath [
       config.programs.coreutils.package

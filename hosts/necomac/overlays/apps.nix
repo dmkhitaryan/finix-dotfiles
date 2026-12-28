@@ -35,7 +35,12 @@ in {
 
   finit = (addCflags "-include signal.h -include limits.h -Wno-error=implicit-function-declaration" prev.finit).overrideAttrs (old: {
     # For harmonix, reduce delay (1s -> 10ms).
-    patches = (old.patches or []) ++ [../../../patches/finit-bootstrap-delay.patch];
+    patches =
+      (old.patches or [])
+      ++ [
+        ../../../patches/finit-bootstrap-delay.patch
+        ../../../patches/finit-switch-root-delay.patch # Skip the fixed 500ms.
+      ];
   });
 
   # m1n1 builds its own bare-metal rustc, reuse cached.
