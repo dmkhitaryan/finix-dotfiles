@@ -251,6 +251,9 @@ in {
             third_party/libwebrtc/rtc_base/platform_thread_types.cc
           sed -i '/#include "BufferSurface.h"/a #include "WidgetUtilsGtk.h"' \
             widget/gtk/BufferSurface.cpp
+          # Compress omni.ja, saves ~70 MB.
+          substituteInPlace toolkit/moz.configure \
+            --replace-fail '"JAR_COMPRESSION", "none"' '"JAR_COMPRESSION", "deflate"'
         '';
     });
 
