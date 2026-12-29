@@ -41,6 +41,8 @@
       "spi-apple"
       "spi-hid-apple"
       "spi-hid-apple-of"
+      "hid-apple"
+      "hid-magicmouse"
       "rtc-macsmc"
       "spmi-apple-controller"
       "appledrm" # display up early in stage 1

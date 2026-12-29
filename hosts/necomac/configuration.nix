@@ -71,12 +71,15 @@
       ${lib.getExe' pkgs.kmod "modprobe"} apple_isp
   '';
 
+  # Harmonix's own initctl has no `cond`.
+  finitctl = "${import "${base}/modules/init/finit/package.nix" {inherit config pkgs lib;}}/bin/initctl";
+
   start-pipewire = pkgs.writeScriptBin "start-pipewire" ''
     #!${pkgs.busybox}/bin/ash
     export ALSA_CONFIG_UCM2="${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2"
 
     /run/wrappers/bin/doas -n \
-      /run/current-system/sw/bin/initctl cond clear usr/audio
+      ${finitctl} cond clear usr/audio
 
     pkill -u "$USER" -x pipewire-pulse 2>/dev/null || true
     pkill -u "$USER" -x wireplumber 2>/dev/null || true
@@ -105,7 +108,7 @@
     done
 
     /run/wrappers/bin/doas -n \
-      /run/current-system/sw/bin/initctl cond set usr/audio
+      ${finitctl} cond set usr/audio
   '';
 
   send-volume-notif = pkgs.writeScriptBin "send-volume-notif" ''
@@ -221,10 +224,29 @@ in {
     '';
   };
 
-  # After greetd is up; like finit's `!` prefix, nothing restarts it when greetd does.
   providers.services.units.bluetooth-late = {
     requires = ["greetd"];
-    type.oneshot.command = "${lib.getExe' pkgs.kmod "modprobe"} hci_bcm4377";
+    type.oneshot.command = toString (pkgs.writeScript "bluetooth-late" ''
+      #!${pkgs.busybox}/bin/ash
+      PATH=${lib.makeBinPath [pkgs.kmod pkgs.busybox config.services.bluetooth.package]} # BusyBox's modprobe only knows /lib/modules.
+      # Give Linux an address separate from macOS.
+      addr=BE:D0:74:32:C0:59
+
+      modprobe hci_bcm4377
+
+      for _ in $(seq 50); do
+        case $(timeout 5 btmgmt info) in
+          *"addr $addr"*) exit 0 ;;
+          *"addr "*)
+            # Only changes while off.
+            timeout 5 btmgmt power off
+            timeout 5 btmgmt public-addr "$addr"
+            ;;
+        esac
+        sleep 0.2
+      done
+      exit 1
+    '');
   };
 
   i18n = {
@@ -304,6 +326,9 @@ in {
     requires = ["mdevd-coldplug"];
     type.oneshot.command = toString (pkgs.writeScript "mdevd-settle" ''
       #!/bin/sh
+      # The modprobe check alone can end before the keyboard and trackpad load.
+      cd /sys/bus/hid/drivers
+      timeout 5 sh -c 'until ls -d apple/001C* magicmouse/001C*; do sleep 0.05; done' >/dev/null 2>&1 || true
       timeout 10 sh -c 'while pidof modprobe || { sleep 0.1; pidof modprobe; }; do sleep 0.05; done' >/dev/null || true
     '');
   };
@@ -382,7 +407,7 @@ in {
   fonts.packages = [
     pkgs.cozette
     pkgs.nerd-fonts.symbols-only
-    pkgs.wqy_microhei
+    pkgs.source-han-sans-vf-otf
     pkgs.noto-fonts-color-emoji
   ];
 
@@ -566,7 +591,7 @@ in {
       groups = [];
       runAs = "root";
       requirePassword = false;
-      command = "/run/current-system/sw/bin/initctl";
+      command = finitctl;
       args = [
         "cond"
         "set"
@@ -578,7 +603,7 @@ in {
       groups = [];
       runAs = "root";
       requirePassword = false;
-      command = "/run/current-system/sw/bin/initctl";
+      command = finitctl;
       args = [
         "cond"
         "clear"
@@ -590,7 +615,7 @@ in {
       groups = [];
       runAs = "root";
       requirePassword = false;
-      command = "/run/current-system/sw/bin/initctl";
+      command = finitctl;
       args = [
         "cond"
         "clear"
@@ -617,14 +642,6 @@ in {
       runAs = "root";
       requirePassword = false;
       command = "reboot";
-    }
-    {
-      users = ["jagerroni"];
-      groups = [];
-      runAs = "root";
-      requirePassword = false;
-      command = "initctl";
-      args = ["suspend"];
     }
   ];
   environment.shells = [pkgs.yash];
