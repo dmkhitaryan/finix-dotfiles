@@ -39,7 +39,6 @@ in {
       (old.patches or [])
       ++ [
         ../../../patches/finit-bootstrap-delay.patch
-        ../../../patches/finit-switch-root-delay.patch # Skip the fixed 500ms.
       ];
   });
 

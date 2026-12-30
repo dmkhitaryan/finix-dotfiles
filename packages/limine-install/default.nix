@@ -59,17 +59,20 @@
 
     # Read a field from a generation's bootspec (boot.json).
     spec() {
-      jq -r --arg k "$2" '."org.nixos.bootspec.v1"[$k]' "$1/boot.json"
+      jq -r --arg k "$2" '."org.nixos.bootspec.v1"[$k] // empty' "$1/boot.json"
     }
 
     entry() { # generation-path number
       k=$(put "$(spec "$1" kernel)")
-      i=$(put "$(spec "$1" initrd)")
+      i=$(spec "$1" initrd) # Empty without an initrd.
+      [ -z "$i" ] || i=$(put "$i")
       init=$(spec "$1" init)
       label=$(spec "$1" label)
       params=$(jq -r '."org.nixos.bootspec.v1".kernelParams | join(" ")' "$1/boot.json")
-      printf '/Generation %s\nprotocol: linux\ncomment: %s\nkernel_path: %s\ncmdline: init=%s %s limine.stamp=%s\nmodule_path: %s\n\n' \
-        "$2" "$label" "$k" "$init" "$params" "$stamp" "$i"
+      printf '/Generation %s\nprotocol: linux\ncomment: %s\nkernel_path: %s\ncmdline: init=%s %s limine.stamp=%s\n' \
+        "$2" "$label" "$k" "$init" "$params" "$stamp"
+      [ -z "$i" ] || echo "module_path: $i"
+      echo
     }
     stamp=$(date +%Y%m%d-%H%M%S)
 

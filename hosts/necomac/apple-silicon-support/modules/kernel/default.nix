@@ -17,44 +17,6 @@
     # source: https://www.kernel.org/doc/html/latest/scheduler/sched-energy.html
     #powerManagement.cpuFreqGovernor = lib.mkOverride 800 "schedutil";
 
-    boot.initrd.availableKernelModules = lib.mkForce [
-      # list of initrd modules stolen from
-      # https://github.com/AsahiLinux/asahi-scripts/blob/f461f080a1d2575ae4b82879b5624360db3cff8c/initcpio/install/asahi
-      # minus modules for hardware the J314s doesn't have (dockchannel, rtkit-helper,
-      # efuses, dwc3-of-simple, xhci-pci); also drop finix's generic defaults.
-      "apple-mailbox"
-      "apple_nvmem_spmi"
-      "nvme_apple"
-      "pinctrl-apple-gpio"
-      "macsmc"
-      "macsmc-power"
-      "macsmc-input"
-      "macsmc-hwmon"
-      "macsmc-reboot"
-      "i2c-pasemi-platform"
-      "tps6598x"
-      "apple-dart"
-      "dwc3"
-      "pcie-apple"
-      "gpio_macsmc"
-      "phy-apple-atc"
-      "spi-apple"
-      "spi-hid-apple"
-      "spi-hid-apple-of"
-      "hid-apple"
-      "hid-magicmouse"
-      "rtc-macsmc"
-      "spmi-apple-controller"
-      "appledrm" # display up early in stage 1
-
-      # additional stuff necessary to boot off USB for the installer
-      # and if the initrd (i.e. stage 1) goes wrong
-      "usb-storage"
-      "xhci-plat-hcd"
-      "usbhid"
-      "hid_generic"
-    ];
-
     boot.kernelParams = [
       "earlycon"
       "console=tty0"

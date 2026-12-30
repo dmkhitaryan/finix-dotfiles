@@ -74,6 +74,15 @@
   # Harmonix's own initctl has no `cond`.
   finitctl = "${import "${base}/modules/init/finit/package.nix" {inherit config pkgs lib;}}/bin/initctl";
 
+  # Harmonix has no cgroup option, so the service moves itself before starting.
+  inCgroup = cgroup: command:
+    lib.mkForce (toString (pkgs.writeScript "in-cgroup" ''
+      #!${pkgs.busybox}/bin/ash
+      mkdir -p /sys/fs/cgroup/${cgroup}
+      echo $$ > /sys/fs/cgroup/${cgroup}/cgroup.procs
+      exec ${command}
+    ''));
+
   start-pipewire = pkgs.writeScriptBin "start-pipewire" ''
     #!${pkgs.busybox}/bin/ash
     export ALSA_CONFIG_UCM2="${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2"
@@ -305,9 +314,11 @@ in {
       patch = ../../patches/appledrm-hdmi-timeout.patch; # HDMI held up card2 for 2s.
     }
   ];
-  boot.initrd.kernelModules = lib.mkForce [
-    "mux_apple_display_crossbar"
-  ];
+
+  # Initrdless setup.
+  boot.initrd.enable = false;
+  boot.kernel.builtinDrivers = [];
+  boot.kernel.builtinFilesystems = lib.mkForce [];
 
   # greetd needs the display: appledrm probes in stage 2.
   providers.services.units.dev-dri-card2 = {
@@ -319,21 +330,6 @@ in {
     '');
   };
   providers.services.units.greetd.requires = ["dev-dri-card2"];
-
-  # Coldplug only queues events, and switch_root kills a modprobe mid-probe (tps6598x, spi-hid).
-  providers.services.initrd.units.mdevd-settle = {
-    description = "wait for coldplug's module loads";
-    requires = ["mdevd-coldplug"];
-    type.oneshot.command = toString (pkgs.writeScript "mdevd-settle" ''
-      #!/bin/sh
-      # The modprobe check alone can end before the keyboard and trackpad load.
-      cd /sys/bus/hid/drivers
-      timeout 5 sh -c 'until ls -d apple/001C* magicmouse/001C*; do sleep 0.05; done' >/dev/null 2>&1 || true
-      timeout 10 sh -c 'while pidof modprobe || { sleep 0.1; pidof modprobe; }; do sleep 0.05; done' >/dev/null || true
-    '');
-  };
-  # The root mount, and so switch_root, wait for this.
-  providers.devices.initrdSettled = lib.mkForce ["mdevd-settle"];
 
   xdg.portal = {
     enable = true;
@@ -544,11 +540,6 @@ in {
       cpuset.cpus = "0-9"
       cpu.weight = 200
     }
-    # E-cores.
-    cgroup background {
-      cpuset.cpus = "0-1"
-      cpu.weight = 20
-    }
     # P-cores.
     cgroup performance {
       cpuset.cpus = "2-9"
@@ -556,15 +547,10 @@ in {
     }
   '');
 
-  # Restrict nix-daemon to P-cores only.
-  providers.services.units.nix-daemon.type.service.command = lib.mkForce (toString (pkgs.writeScript "nix-daemon" ''
-    #!${pkgs.busybox}/bin/ash
-    cg=/sys/fs/cgroup/performance/nix-daemon
-    mkdir -p "$cg"
-    echo 1048576 > "$cg/pids.max"
-    echo $$ > "$cg/cgroup.procs"
-    exec ${config.services.nix-daemon.package}/bin/nix-daemon --daemon
-  ''));
+  providers.services.units.greetd.type.service.command =
+    inCgroup "user/greetd" "${pkgs.greetd}/bin/greetd --config ${config.services.greetd.configFile}"; # The whole desktop.
+  providers.services.units.nix-daemon.type.service.command =
+    inCgroup "performance/nix-daemon" "${config.services.nix-daemon.package}/bin/nix-daemon --daemon"; # P-cores only.
 
   environment.etc."ld-musl-aarch64.preload".source = muslPreload;
 

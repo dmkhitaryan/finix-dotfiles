@@ -11,25 +11,18 @@
 
 {
 
-  boot.initrd.availableKernelModules = [
-    #    "ahci"
-    #    "sdhci_pci"
-    "usb_storage"
-    #    "sd_mod"
-  ];
-  boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ ];
   boot.extraModulePackages = [ ];
 
   hardware.firmware = [ pkgs.linux-firmware ];
 
   fileSystems."/" = {
-    device = "/dev/disk/by-uuid/a36f23af-ed86-4d3a-933b-972a51effb80";
+    device = "PARTUUID=3791547d-e0e6-4db3-abff-e4cc9a83fae6"; # Without an initrd, the kernel only knows PARTUUIDs.
     fsType = "ext4";
   };
 
   fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/FF28-1E23";
+    device = "UUID=FF28-1E23";
     fsType = "vfat";
     options = [
       "fmask=0133"
