@@ -40,9 +40,9 @@
     "type": "github",
     "owner": "harmonix-community",
     "repo": "harmonix",
-    "rev": "928b70463584c1c9fd26a6e671a55130fb3942a4",
-    "narHash": "sha256-7UqRF46LJfQ9YRUORPJH4pylj/7+0XnzMbvgxYNm1oE=",
-    "lastModified": 1798670689,
+    "rev": "b9c3b4d5e125e77f13be4d930ccc0d8b05acf6de",
+    "narHash": "sha256-FrjoB9Pi+A+RyOSncSs32aKjV3GRkiv2LrW1BlG7wAo=",
+    "lastModified": 1798736202,
     "public": true
   },
   "nh": {
