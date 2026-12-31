@@ -53,7 +53,11 @@ in {
 
       modules = with sources.harmonix.nixosModules; [
         ./hosts/necomac/configuration.nix
+        s6-rc
+        s6-log
+        finit
         mdevd
+        seatd
         nix-daemon
         brightnessctl
         openssh

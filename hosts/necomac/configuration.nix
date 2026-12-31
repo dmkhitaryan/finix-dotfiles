@@ -60,19 +60,11 @@
     }
   );
 
-  mangoAutologin = pkgs.writeScriptBin "mango-autologin" ''
-    #!${pkgs.busybox}/bin/ash
-    exec ${wrappers.mango.session}
-  '';
-
   start-webcamera = pkgs.writeScriptBin "start-webcamera" ''
     #!${pkgs.busybox}/bin/ash
     exec ${config.providers.privileges.command} -n \
       ${lib.getExe' pkgs.kmod "modprobe"} apple_isp
   '';
-
-  # Harmonix's own initctl has no `cond`.
-  finitctl = "${import "${base}/modules/init/finit/package.nix" {inherit config pkgs lib;}}/bin/initctl";
 
   # Harmonix has no cgroup option, so the service moves itself before starting.
   inCgroup = cgroup: command:
@@ -83,42 +75,17 @@
       exec ${command}
     ''));
 
+  # (Re)starts s6, which runs the audio.
   start-pipewire = pkgs.writeScriptBin "start-pipewire" ''
     #!${pkgs.busybox}/bin/ash
-    export ALSA_CONFIG_UCM2="${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2"
-
-    /run/wrappers/bin/doas -n \
-      ${finitctl} cond clear usr/audio
-
-    pkill -u "$USER" -x pipewire-pulse 2>/dev/null || true
-    pkill -u "$USER" -x wireplumber 2>/dev/null || true
-    pkill -u "$USER" -x pipewire 2>/dev/null || true
-
-    sleep 0.1
-
-    pkill -KILL -u "$USER" -x pipewire-pulse 2>/dev/null || true
-    pkill -KILL -u "$USER" -x wireplumber 2>/dev/null || true
-    pkill -KILL -u "$USER" -x pipewire 2>/dev/null || true
-
-    # Pin the audio stack to the E-cores (CPUs 0-1, mask 0x3).
-    taskset 0x3 /run/current-system/sw/bin/pipewire &
-
-    until [ -S "$XDG_RUNTIME_DIR/pipewire-0" ]; do
-      sleep 0.05
-    done
-
-    taskset 0x3 /run/current-system/sw/bin/wireplumber &
-    taskset 0x3 /run/current-system/sw/bin/pipewire-pulse &
-
-    until wpctl status -n 2>/dev/null \
-      | grep -qE 'alsa_output\..*\[vol:'
-    do
-      sleep 0.2
-    done
-
-    /run/wrappers/bin/doas -n \
-      ${finitctl} cond set usr/audio
+    pkill -x s6-svscan
+    while pgrep -x s6-svscan >/dev/null; do sleep 0.05; done
+    rm -f /run/user-services/jagerroni/service/.s6-svscan/control
+    setsid ${toString (config.providers.services.user.implementations.s6-rc.supervisor.command "jagerroni")} >/dev/null 2>&1 &
   '';
+
+  # Pin the audio stack to the E-cores (CPUs 0-1, mask 0x3).
+  onECores = command: "${pkgs.busybox}/bin/taskset 0x3 ${command}";
 
   send-volume-notif = pkgs.writeScriptBin "send-volume-notif" ''
     #!${pkgs.busybox}/bin/ash
@@ -320,20 +287,59 @@ in {
   boot.kernel.builtinDrivers = [];
   boot.kernel.builtinFilesystems = lib.mkForce [];
 
-  # greetd needs the display: appledrm probes in stage 2.
-  providers.services.units.dev-dri-card2 = {
+  # Prepare display for greetd so it doesn't crash.
+  providers.services.units.display = {
     description = "the display's DRM node";
     requires = config.providers.devices.lib.upTo "coldplugged";
-    type.oneshot.command = toString (pkgs.writeScript "wait-dev-dri-card2" ''
+    type.oneshot.command = toString (pkgs.writeScript "wait-display" ''
       #!${pkgs.busybox}/bin/ash
-      ${pkgs.busybox}/bin/timeout 30 ${config.providers.services.lib.waitFor.path "/dev/dri/card2"} || true
+      ${pkgs.busybox}/bin/timeout 30 ${config.providers.services.lib.waitFor.path "/sys/devices/platform/soc/soc:display-subsystem/drm"} || true
     '');
   };
-  providers.services.units.greetd.requires = ["dev-dri-card2"];
+  providers.services.units.greetd.requires = ["display" "user-services-dir--jagerroni"];
+
+  # Turn off swap to prevent corruption/recovery kernel messages.
+  # Also shaves off 0.3s of boot time as a result.
+  providers.services.units.swapoff = {
+    description = "turn off swap";
+    type.shutdown.command = "${pkgs.busybox}/bin/swapoff -a";
+  };
+
+  init.s6-rc.userSupervisor.enable = true;
+
+  providers.services.users.jagerroni.units = {
+    pipewire = {
+      description = "PipeWire";
+      environment.ALSA_CONFIG_UCM2 = "${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2";
+      type.service = {
+        command = onECores "${config.programs.pipewire.package}/bin/pipewire";
+        readiness = [
+          {
+            waitFor.check.command = toString (pkgs.writeScript "wait-pipewire" ''
+              #!${pkgs.busybox}/bin/ash
+              exec ${config.providers.services.lib.waitFor.socket "$XDG_RUNTIME_DIR/pipewire-0"}
+            '');
+          }
+        ];
+      };
+    };
+
+    wireplumber = {
+      description = "WirePlumber";
+      requires = ["pipewire"];
+      environment.ALSA_CONFIG_UCM2 = "${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2";
+      type.service.command = onECores "${config.programs.wireplumber.package}/bin/wireplumber";
+    };
+
+    pipewire-pulse = {
+      description = "PipeWire's PulseAudio server";
+      requires = ["pipewire"];
+      type.service.command = onECores "${config.programs.pipewire.package}/bin/pipewire-pulse";
+    };
+  };
 
   xdg.portal = {
     enable = true;
-    #package = xdg-desktop-portal-rdmaless;
     portals = [
       pkgs.xdg-desktop-portal-gtk
       pkgs.xdg-desktop-portal-wlr
@@ -378,7 +384,7 @@ in {
     tuigreet.enable = true;
     brightnessctl.enable = true;
     wireplumber.enable = true;
-    #wireplumber.package = pkgs.wireplumber;
+    wireplumber.settings."monitor.alsa.properties"."alsa.udev.expose-busy" = true; # To be after Pipewire/etc.
     doas.enable = true;
     modprobe.blacklist = [
       "apple_isp"
@@ -405,6 +411,7 @@ in {
     pkgs.nerd-fonts.symbols-only
     pkgs.source-han-sans-vf-otf
     pkgs.noto-fonts-color-emoji
+    pkgs.noto-fonts-extra
   ];
 
   services = {
@@ -413,6 +420,7 @@ in {
     polkit.package = lib.mkForce pkgs.polkit;
     anacron.enable = true;
     sysklogd.enable = true;
+    s6-log.enable = true;
     dbus.enable = true;
     dbus.package = pkgs.dbus;
     getty.enable = true;
@@ -420,7 +428,7 @@ in {
     mdevd.nlgroups = 4;
     greetd.settings.initial_session = {
       user = "jagerroni";
-      command = lib.getExe mangoAutologin;
+      command = "${wrappers.mango.session}";
     };
     dhcpcd.enable = true;
     iwd.enable = true;
@@ -452,11 +460,6 @@ in {
         SUBSYSTEM=sound;.* root:audio 660
         SUBSYSTEM=media;.* root:video 660
       '')
-
-      # Force Apple DRM mode to actually be ready before greetd (auto)login.
-      ''
-        card[0-9] root:video 660 =dri/
-      ''
     ];
   };
 
@@ -485,14 +488,14 @@ in {
   hardware.graphics.extraPackages = [libva-v4l2-request];
   hardware.firmware = [pkgs.avd-fw];
 
-  environment.etc."finit.d/speakersafetyd.conf".text = ''
-    service speakersafetyd {
-      description = "Apple Silicon Speaker Safety Interlock Daemon"
-      command = "${pkgs.speakersafetyd}/bin/speakersafetyd -c ${pkgs.speakersafetyd}/share/speakersafetyd"
-      runlevel = "2345"
-      conditions = { "usr/audio" }
-    }
-  '';
+  providers.services.units.speakersafetyd = {
+    description = "Apple Silicon Speaker Safety Interlock Daemon";
+    type.service.command = toString (pkgs.writeScript "speakersafetyd" ''
+      #!${pkgs.busybox}/bin/ash
+      ${config.providers.services.lib.waitFor.path "/proc/asound/AppleJ314/pcm2c"}
+      exec ${pkgs.speakersafetyd}/bin/speakersafetyd -c ${pkgs.speakersafetyd}/share/speakersafetyd
+    '');
+  };
 
   environment.etc."syslog.conf".source = pkgs.writeText "syslog.conf" ''
     auth,authpriv.*          /var/log/auth.log
@@ -540,6 +543,11 @@ in {
       cpuset.cpus = "0-9"
       cpu.weight = 200
     }
+    # E-cores.
+    cgroup background {
+      cpuset.cpus = "0-1"
+      cpu.weight = 20
+    }
     # P-cores.
     cgroup performance {
       cpuset.cpus = "2-9"
@@ -551,6 +559,8 @@ in {
     inCgroup "user/greetd" "${pkgs.greetd}/bin/greetd --config ${config.services.greetd.configFile}"; # The whole desktop.
   providers.services.units.nix-daemon.type.service.command =
     inCgroup "performance/nix-daemon" "${config.services.nix-daemon.package}/bin/nix-daemon --daemon"; # P-cores only.
+  providers.services.units.cron.type.service.command =
+    inCgroup "background/cron" "${lib.getExe config.services.cron.package} -n"; # Scheduled jobs, E-cores only.
 
   environment.etc."ld-musl-aarch64.preload".source = muslPreload;
 
@@ -572,42 +582,6 @@ in {
   providers.scheduler.backend = "anacron";
   providers.bootloader.backend = "limine-sh";
   providers.privileges.rules = [
-    {
-      users = ["jagerroni"];
-      groups = [];
-      runAs = "root";
-      requirePassword = false;
-      command = finitctl;
-      args = [
-        "cond"
-        "set"
-        "usr/audio"
-      ];
-    }
-    {
-      users = ["jagerroni"];
-      groups = [];
-      runAs = "root";
-      requirePassword = false;
-      command = finitctl;
-      args = [
-        "cond"
-        "clear"
-        "usr/audio"
-      ];
-    }
-    {
-      users = ["jagerroni"];
-      groups = [];
-      runAs = "root";
-      requirePassword = false;
-      command = finitctl;
-      args = [
-        "cond"
-        "clear"
-        "usr/audio"
-      ];
-    }
     {
       users = ["jagerroni"];
       runAs = "root";
@@ -702,7 +676,6 @@ in {
 
     session optional ${pkgs.util-linux.lastlog}/lib/security/pam_lastlog2.so silent
 
-    ${lib.optionalString config.services.elogind.enable "session optional ${pkgs.elogind}/lib/security/pam_elogind.so"}
     ${lib.optionalString config.services.seatd.enable "session optional ${pkgs.pam_rundir}/lib/security/pam_rundir.so"}
   '';
 
