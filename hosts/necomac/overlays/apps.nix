@@ -276,6 +276,17 @@ in {
     meta = prev.noto-fonts-color-emoji.meta;
   };
 
+  # Limit to scripts of choice over full Noto package.
+  noto-fonts-extra = final.linkFarm "noto-fonts-extra" (lib.mapAttrs' (font: hash:
+    lib.nameValuePair "share/fonts/noto/${font}.otf" (final.fetchurl {
+      url = "https://raw.githubusercontent.com/notofonts/notofonts.github.io/noto-monthly-release-2026.12.01/fonts/${font}/unhinted/otf/${font}-Regular.otf";
+      inherit hash;
+    })) {
+    NotoSansCanadianAboriginal = "sha256-+/dmQPVDznKBeC8hs4g2fXQS4DHKfndLM1b7b73pkRI=";
+    NotoSansEgyptianHieroglyphs = "sha256-MjUXO3Za7VH3Xyrj36ejiK0zOlhOD66rgvhnBTQXb9M=";
+    NotoSansOriya = "sha256-DcaP+EqnPQ/WoX0lthf+Uw+7ulCnLqRgfe/JHlg9pBQ=";
+  });
+
   tack-master = (final.callPackage "${sources.tack}/nix/package.nix" {}).overrideAttrs (old: {
     nativeBuildInputs = (old.nativeBuildInputs or []) ++ [final.pkg-config];
     buildInputs = (old.buildInputs or []) ++ [final.zstd];
