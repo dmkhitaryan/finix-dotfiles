@@ -40,9 +40,9 @@
     "type": "github",
     "owner": "harmonix-community",
     "repo": "harmonix",
-    "rev": "0474f78472354c037a509854dfcee7c900e03132",
-    "narHash": "sha256-lNQX7B3MV27qjcITBg9M1N8WQUtRRR/SK1HAOHjR32o=",
-    "lastModified": 1798511171,
+    "rev": "928b70463584c1c9fd26a6e671a55130fb3942a4",
+    "narHash": "sha256-7UqRF46LJfQ9YRUORPJH4pylj/7+0XnzMbvgxYNm1oE=",
+    "lastModified": 1798670689,
     "public": true
   },
   "nh": {
@@ -56,10 +56,10 @@
   },
   "nixpkgs": {
     "type": "tarball",
-    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1152040.dc6ea0273c33/nixexprs.tar.zst?lastModified=1798263493&rev=dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0",
-    "rev": "dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0",
-    "narHash": "sha256-9Dq2kXFTMP0NRAIMPKDtOyJBb7jVfp2XY1SnJJqWc7g=",
-    "lastModified": 1798263493
+    "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1155442.c844c7349079/nixexprs.tar.zst?lastModified=1798613536&rev=c844c734907996d0ba3628f9b4815934b41e6248",
+    "rev": "c844c734907996d0ba3628f9b4815934b41e6248",
+    "narHash": "sha256-wgwDaOoK6o5SgQVK8Iha6xCdSewllUOOmAVSelLAOT8=",
+    "lastModified": 1798613536
   },
   "optimized-routines": {
     "type": "github",
@@ -86,9 +86,9 @@
     "type": "github",
     "owner": "manic-systems",
     "repo": "tack",
-    "rev": "1e4e4decf0a7ce63eaa5987d8d742f1f25155f05",
-    "narHash": "sha256-+gQDWkl4fR7eLwWRKIixNNaC0oUysghLT9Qp5DIqyHk=",
-    "lastModified": 1798094908,
+    "rev": "2741f7199d35ac2faddd8fc74308a0e38a141655",
+    "narHash": "sha256-mUYfI5lbwkV+JiMpxanKvu4cvsJfK4gISxoOIbumCg8=",
+    "lastModified": 1798678734,
     "public": true
   }
 }
