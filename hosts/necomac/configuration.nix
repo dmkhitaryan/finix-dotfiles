@@ -66,15 +66,6 @@
       ${lib.getExe' pkgs.kmod "modprobe"} apple_isp
   '';
 
-  # Harmonix has no cgroup option, so the service moves itself before starting.
-  inCgroup = cgroup: command:
-    lib.mkForce (toString (pkgs.writeScript "in-cgroup" ''
-      #!${pkgs.busybox}/bin/ash
-      mkdir -p /sys/fs/cgroup/${cgroup}
-      echo $$ > /sys/fs/cgroup/${cgroup}/cgroup.procs
-      exec ${command}
-    ''));
-
   # (Re)starts s6, which runs the audio.
   start-pipewire = pkgs.writeScriptBin "start-pipewire" ''
     #!${pkgs.busybox}/bin/ash
@@ -115,6 +106,27 @@
       -h int:value:"$brightness" "Brightness" "Brightness set to: $brightness%"
   '';
 
+  send-status-notif = pkgs.writeScriptBin "send-status-notif" ''
+    #!${pkgs.busybox}/bin/ash
+
+    bat=/sys/class/power_supply/macsmc-battery
+    read -r capacity < $bat/capacity
+    read -r state < $bat/status
+
+    wifi=$(iwctl station wlan0 show | awk -F ' {2,}' '/Connected network/ {print $3}')
+
+    # Normal = green | Critical = red.
+    urgency=normal
+    if [ "$state" = Discharging ] && [ "$capacity" -le 20 ]; then
+      urgency=critical
+    fi
+
+    notify-send -u "$urgency" -c status -h string:x-dunst-stack-tag:status \
+      -h int:value:"$capacity" "$(date '+%H:%M')" "$(date '+%A, %b. %-d, %Y')
+    Battery: $capacity% ($state)
+    Wi-Fi: ''${wifi:-not connected}"
+  '';
+
   # rpmalloc for musl programs (patches/musl-preload-file.patch).
   muslPreload = pkgs.writeText "ld-musl-aarch64.preload" ''
     ${pkgs.rpmalloc}/lib/librpmalloc.so
@@ -138,6 +150,21 @@ in {
 
   # PID 1.
   init.finit.enable = true;
+
+  environment.etc."finit.conf".source = lib.mkForce ((import "${base}/modules/init/finit/format.nix" {inherit pkgs lib;}).conf {
+    readiness = "none";
+    runlevel = 2;
+    cgroup = config.providers.services.cgroups;
+    environment.FSTAB_FILE = "/etc/fstab";
+    environment.PATH = lib.concatStringsSep ":" [
+      (lib.makeBinPath [
+        config.programs.coreutils.package
+        pkgs.util-linux.mount # required by finit on shutdown
+        pkgs.gzip # for finit log rotation
+      ])
+      (builtins.dirOf (builtins.head config.providers.services.pid1.exec)) # harmonix's finit.
+    ];
+  });
 
   # In flake setups, vendor directory must be set explicitly.
   hardware.asahi.enable = true;
@@ -418,7 +445,7 @@ in {
     openssh.enable = true;
     polkit.enable = true;
     polkit.package = lib.mkForce pkgs.polkit;
-    anacron.enable = true;
+    #anacron.enable = true;
     sysklogd.enable = true;
     s6-log.enable = true;
     dbus.enable = true;
@@ -516,51 +543,31 @@ in {
     "/share/mime"
   ];
 
-  # harmonix has no cgroup options (harmonix's own is just readiness, runlevel and PATH).
-  # Thanks for the suggestion, BestInfinity.
-  environment.etc."finit.conf".source = lib.mkForce (pkgs.writeText "finit.conf" ''
-    readiness = "none"
-    environment {
-      PATH = "${lib.makeBinPath [
-      config.programs.coreutils.package
-      # harmonix's finit build, with its plugin path
-      (import "${base}/modules/init/finit/package.nix" {inherit config pkgs lib;})
-      # required by finit on shutdown
-      pkgs.util-linux.mount
-      # for finit log rotation
-      pkgs.gzip
-    ]}"
-    }
+  providers.services.cgroups = {
+    init = {
+      "cpuset.cpus" = "0-9";
+    };
+    system = {
+      "cpuset.cpus" = "0-9";
+      "cpu.weight" = 100;
+    };
+    user = {
+      "cpuset.cpus" = "0-9";
+      "cpu.weight" = 200;
+    };
+    background = {
+      "cpuset.cpus" = "0-1"; # E-cores.
+      "cpu.weight" = 20;
+    };
+    performance = {
+      "cpuset.cpus" = "2-9"; # P-cores.
+      "cpu.weight" = 100;
+    };
+  };
 
-    cgroup init {
-      cpuset.cpus = "0-9"
-    }
-    cgroup system {
-      cpuset.cpus = "0-9"
-      cpu.weight = 100
-    }
-    cgroup user {
-      cpuset.cpus = "0-9"
-      cpu.weight = 200
-    }
-    # E-cores.
-    cgroup background {
-      cpuset.cpus = "0-1"
-      cpu.weight = 20
-    }
-    # P-cores.
-    cgroup performance {
-      cpuset.cpus = "2-9"
-      cpu.weight = 100
-    }
-  '');
-
-  providers.services.units.greetd.type.service.command =
-    inCgroup "user/greetd" "${pkgs.greetd}/bin/greetd --config ${config.services.greetd.configFile}"; # The whole desktop.
-  providers.services.units.nix-daemon.type.service.command =
-    inCgroup "performance/nix-daemon" "${config.services.nix-daemon.package}/bin/nix-daemon --daemon"; # P-cores only.
-  providers.services.units.cron.type.service.command =
-    inCgroup "background/cron" "${lib.getExe config.services.cron.package} -n"; # Scheduled jobs, E-cores only.
+  providers.services.units.greetd.cgroup.parent = "user"; # The whole desktop.
+  providers.services.units.nix-daemon.cgroup.parent = "performance"; # P-cores only.
+  #providers.services.units.cron.cgroup.parent = "background"; # Scheduled jobs, E-cores only.
 
   environment.etc."ld-musl-aarch64.preload".source = muslPreload;
 
@@ -635,50 +642,6 @@ in {
     source = "${pkgs.oo7-server}/libexec/oo7-daemon";
   };
 
-  security.pam.services.greetd.text = lib.mkForce ''
-    # Account management.
-    account required pam_unix.so # unix (order 10900)
-
-    # Authentication management.
-    auth sufficient pam_unix.so likeauth nullok try_first_pass # unix (order 12800)
-    auth required pam_deny.so # deny (order 13600)
-
-    # Password management.
-    password sufficient pam_unix.so nullok yescrypt # unix (order 10200)
-
-    # Session management.
-    session required pam_env.so conffile=/etc/security/pam_env.conf readenv=0 # env (order 10100)
-    session required pam_unix.so # unix (order 10200)
-    session required pam_loginuid.so # loginuid (order 10300)
-    session required pam_limits.so conf=/etc/security/limits.conf
-
-    session optional ${pkgs.util-linux.lastlog}/lib/security/pam_lastlog2.so silent
-    session optional ${pkgs.pam_rundir}/lib/security/pam_rundir.so
-  '';
-
-  security.pam.services.login.text = lib.mkForce ''
-    # Account management.
-    account required pam_unix.so # unix (order 10900)
-
-    # Authentication management.
-    auth optional pam_unix.so likeauth nullok # unix-early (order 11500)
-    auth sufficient pam_unix.so likeauth nullok try_first_pass # unix (order 12800)
-    auth required pam_deny.so # deny (order 13600)
-
-    # Password management.
-    password sufficient pam_unix.so nullok yescrypt # unix (order 10200)
-
-    # Session management.
-    session required pam_env.so conffile=/etc/security/pam_env.conf readenv=0 # env (order 10100)
-    session required pam_unix.so # unix (order 10200)
-    session required pam_loginuid.so # loginuid (order 10300)
-    session required pam_limits.so conf=/etc/security/limits.conf
-
-    session optional ${pkgs.util-linux.lastlog}/lib/security/pam_lastlog2.so silent
-
-    ${lib.optionalString config.services.seatd.enable "session optional ${pkgs.pam_rundir}/lib/security/pam_rundir.so"}
-  '';
-
   environment.extraSetup = ''
     if [ -w $out/share/mime ] && [ -d $out/share/mime/packages ]; then
       XDG_DATA_DIRS=$out/share \
@@ -750,6 +713,7 @@ in {
         start-webcamera
         send-volume-notif
         send-brightness-notif
+        send-status-notif
         ;
     }
     ++ [
