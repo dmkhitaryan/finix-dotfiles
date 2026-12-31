@@ -223,7 +223,7 @@
                 APPLE_PMGR_MISC = yes;
                 APPLE_PMP = yes; # apple-use-pmp.patch
                 APPLE_PMP_REPORT = option yes;
-                APPLE_TUNABLE = module;
+                APPLE_TUNABLE = yes;
                 APPLE_AOP = yes;
                 WATCHDOG = yes;
                 APPLE_WATCHDOG = yes;
@@ -231,17 +231,17 @@
                 APPLE_M1_CPU_PMU = yes;
 
                 PINCTRL = yes;
-                PINCTRL_APPLE_GPIO = module;
+                PINCTRL_APPLE_GPIO = yes;
                 GPIOLIB = yes;
                 GPIO_SHARED_PROXY = option module; # 6 devices depend on this as a module.
                 I2C = yes;
                 I2C_APPLE = module;
                 SPI = yes;
-                SPI_APPLE = module;
+                SPI_APPLE = yes;
                 SPMI = yes;
-                SPMI_APPLE = module;
+                SPMI_APPLE = yes;
                 NVMEM = yes;
-                NVMEM_APPLE_SPMI = module;
+                NVMEM_APPLE_SPMI = yes;
                 NVMEM_APPLE_EFUSES = yes;
                 PWM = yes;
                 PWM_APPLE = module;
@@ -250,28 +250,28 @@
                 LEDS_PWM = module;
                 COMMON_CLK_APPLE_NCO = module;
                 DMADEVICES = yes;
-                APPLE_SIO = module;
-                APPLE_ADMAC = module;
+                APPLE_SIO = yes;
+                APPLE_ADMAC = yes; # Pulls in virt-dma for APPLE_SIO.
                 GENERIC_PHY = yes;
-                PHY_APPLE_ATC = module;
-                PHY_APPLE_DPTX = module;
+                PHY_APPLE_ATC = yes;
+                PHY_APPLE_DPTX = yes;
                 MULTIPLEXER = yes;
-                MUX_APPLE_DPXBAR = module;
+                MUX_APPLE_DPXBAR = yes;
                 MUX_CORE = yes;
 
                 # SMC
-                MFD_MACSMC = module;
-                GPIO_MACSMC = module;
+                MFD_MACSMC = yes;
+                GPIO_MACSMC = yes;
                 HWMON = yes;
                 SENSORS_MACSMC_HWMON = module;
                 INPUT_MISC = yes;
-                INPUT_MACSMC_INPUT = module;
+                INPUT_MACSMC_INPUT = yes;
                 POWER_SUPPLY = yes;
                 MACSMC_POWER = module;
                 POWER_RESET = yes;
                 POWER_RESET_MACSMC = module;
                 RTC_CLASS = yes;
-                RTC_DRV_MACSMC = module;
+                RTC_DRV_MACSMC = yes;
 
                 # Ambient light / lid angle
                 IIO = yes;
@@ -322,7 +322,7 @@
                 USB_ROLE_SWITCH = yes;
                 USB_STORAGE = yes;
                 USB_UAS = module;
-                TYPEC = module;
+                TYPEC = yes;
                 TYPEC_TPS6598X = module;
                 TYPEC_DP_ALTMODE = module;
                 USB4 = module;
@@ -349,9 +349,9 @@
                 HIDRAW = yes;
                 HID_BATTERY_STRENGTH = yes;
                 USB_HID = yes;
-                HID_APPLE = module;
-                HID_MAGICMOUSE = module;
-                SPI_HID_APPLE_OF = module;
+                HID_APPLE = yes;
+                HID_MAGICMOUSE = yes;
+                SPI_HID_APPLE_OF = yes;
                 UHID = module;
                 INPUT_UINPUT = yes;
 
@@ -360,7 +360,7 @@
                 # ---------------------------------------------------------
                 DRM = yes;
                 DRM_ASAHI = yes;
-                DRM_APPLE = module;
+                DRM_APPLE = yes;
                 DRM_APPLE_AUDIO = yes;
                 DRM_SIMPLEDRM = yes;
                 DRM_FBDEV_EMULATION = yes;
@@ -374,8 +374,8 @@
                 # ---------------------------------------------------------
                 # Sound
                 # ---------------------------------------------------------
-                SOUND = module;
-                SND = module;
+                SOUND = yes;
+                SND = yes;
                 SND_DYNAMIC_MINORS = yes;
                 SND_SOC = module;
                 SND_SOC_APPLE_MCA = module;
