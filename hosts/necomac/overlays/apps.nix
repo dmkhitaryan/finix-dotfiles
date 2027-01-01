@@ -63,7 +63,7 @@ in {
   # PHP only runs at build time.
   lsp-plugins = prev.lsp-plugins.override {php84 = stock.php84;};
 
-  # Stock's arm-none-eabi toolchain is cached.
+  # Stock's LLVM is cached.
   avd-fw = stock.callPackage ../../../packages/avd-fw {};
 
   # Fonts are libc-independent. so why build it?
