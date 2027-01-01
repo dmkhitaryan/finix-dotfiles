@@ -28,6 +28,7 @@ in {
   # Trying out https://github.com/mjansson/rpmalloc.
   rpmalloc = final.callPackage ../../../packages/rpmalloc {
     src = sources.rpmalloc;
+    version = (lib.importJSON ../../../.tack/pins.lock.json).rpmalloc.version;
   };
 
   # 16K pages: THP is 32 MiB, eats extra memory.

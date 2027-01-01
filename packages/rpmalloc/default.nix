@@ -2,7 +2,7 @@
   lib,
   stdenv,
   src,
-  version ? "2.0.1",
+  version,
 }:
 stdenv.mkDerivation {
   pname = "rpmalloc";
