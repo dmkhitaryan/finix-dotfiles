@@ -46,6 +46,7 @@ frozen = "2ee4b0d45680a9880412c1d186224b08652c35f6"
 [inputs.rpmalloc]
 url = "github:mjansson/rpmalloc"
 type = "fetch"
+tag = "{version}"
 
 [inputs.tack]
 url = "github:manic-systems/tack"

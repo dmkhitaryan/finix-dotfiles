@@ -40,9 +40,9 @@
     "type": "github",
     "owner": "harmonix-community",
     "repo": "harmonix",
-    "rev": "b9c3b4d5e125e77f13be4d930ccc0d8b05acf6de",
-    "narHash": "sha256-FrjoB9Pi+A+RyOSncSs32aKjV3GRkiv2LrW1BlG7wAo=",
-    "lastModified": 1798736202,
+    "rev": "c5204f998334d484d74f59a9c6f6c2328820b540",
+    "narHash": "sha256-1eAiDW9b9VcnIB9MZG7DKSlk2/DEpu975v/9SQeAtq8=",
+    "lastModified": 1798823718,
     "public": true
   },
   "nh": {
@@ -80,7 +80,9 @@
       "hash": "sha256-FywbVnouJs0rgQcdkUqTXWubt+Dm7Ktk5yRz0Gvu04g=",
       "outHash": "sha256-te1Rh6iDEc/ALJ1elwZjtBBhlmNbo/3NqKAjCPIaOsg="
     },
-    "public": true
+    "public": true,
+    "tag": "2.1.0",
+    "version": "2.1.0"
   },
   "tack": {
     "type": "github",

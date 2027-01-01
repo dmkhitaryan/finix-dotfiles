@@ -136,7 +136,6 @@ in {
     ./hardware-configuration.nix
     ./apple-silicon-support
     ../../modules/security/wrappers
-    ../../modules/environment/etc
     ../../modules/environment/path
     ../../packages/limine-install
   ];
@@ -144,27 +143,11 @@ in {
   disabledModules = [
     # Only the units: the options in its default.nix are kept.
     "${base}/modules/security/wrappers/providers.services.nix"
-    "${base}/modules/environment/etc" # Forks less on boot.
     "${base}/modules/environment/path"
   ];
 
   # PID 1.
   init.finit.enable = true;
-
-  environment.etc."finit.conf".source = lib.mkForce ((import "${base}/modules/init/finit/format.nix" {inherit pkgs lib;}).conf {
-    readiness = "none";
-    runlevel = 2;
-    cgroup = config.providers.services.cgroups;
-    environment.FSTAB_FILE = "/etc/fstab";
-    environment.PATH = lib.concatStringsSep ":" [
-      (lib.makeBinPath [
-        config.programs.coreutils.package
-        pkgs.util-linux.mount # required by finit on shutdown
-        pkgs.gzip # for finit log rotation
-      ])
-      (builtins.dirOf (builtins.head config.providers.services.pid1.exec)) # harmonix's finit.
-    ];
-  });
 
   # In flake setups, vendor directory must be set explicitly.
   hardware.asahi.enable = true;
@@ -176,10 +159,6 @@ in {
   ];
 
   providers.services.tmpfiles.rules = [
-    {
-      path = "/var/lib/lastlog";
-      type.directory.mode = "0755";
-    }
     {
       path = "/nix/var/nix/builds";
       type.directory = {
@@ -325,13 +304,6 @@ in {
   };
   providers.services.units.greetd.requires = ["display" "user-services-dir--jagerroni"];
 
-  # Turn off swap to prevent corruption/recovery kernel messages.
-  # Also shaves off 0.3s of boot time as a result.
-  providers.services.units.swapoff = {
-    description = "turn off swap";
-    type.shutdown.command = "${pkgs.busybox}/bin/swapoff -a";
-  };
-
   init.s6-rc.userSupervisor.enable = true;
 
   providers.services.users.jagerroni.units = {
@@ -377,6 +349,7 @@ in {
 
   programs = {
     coreutils.package = pkgs.busybox;
+    sh.check = false; # ShellCheck is Haskell, so a full GHC build.
 
     limine = {
       enable = false;
@@ -444,7 +417,6 @@ in {
   services = {
     openssh.enable = true;
     polkit.enable = true;
-    polkit.package = lib.mkForce pkgs.polkit;
     #anacron.enable = true;
     sysklogd.enable = true;
     s6-log.enable = true;
@@ -461,7 +433,6 @@ in {
     iwd.enable = true;
     seatd.enable = true;
     rtkit.enable = true;
-    rtkit.package = pkgs.rtkit;
     # https://github.com/finix-community/finix/blob/37c6c49aac1ba686fc7b4def599e6a0a7e3ef0bc/modules/services/rtkit/default.nix#L42-L44
     rtkit.extraGroups = [config.services.seatd.group];
 
