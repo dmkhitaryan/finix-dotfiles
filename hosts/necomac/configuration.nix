@@ -386,6 +386,7 @@ in {
     wireplumber.enable = true;
     wireplumber.settings."monitor.alsa.properties"."alsa.udev.expose-busy" = true; # To be after Pipewire/etc.
     doas.enable = true;
+    zzz.enable = true;
     modprobe.blacklist = [
       "apple_isp"
       "hci_bcm4377"
@@ -580,6 +581,13 @@ in {
       runAs = "root";
       requirePassword = false;
       command = "reboot";
+    }
+    {
+      users = ["jagerroni"];
+      groups = [];
+      runAs = "root";
+      requirePassword = false;
+      command = "zzz";
     }
   ];
   environment.shells = [pkgs.yash];

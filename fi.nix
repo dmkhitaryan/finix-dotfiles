@@ -75,6 +75,7 @@ in {
         bluetooth
         doas
         anacron
+        zzz
       ];
     };
 

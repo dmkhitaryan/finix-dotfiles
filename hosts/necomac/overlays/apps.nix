@@ -167,6 +167,12 @@ in {
     enableSystemd = false;
   };
 
+  zzz = prev.zzz.overrideAttrs (old: {
+    nativeBuildInputs = [];
+    buildFlags = ["build-exec"];
+    installTargets = ["install-conf" "install-exec"];
+  });
+
   discordo =
     (prev.discordo.override {
       wl-clipboard = final.stash-clipboard;
