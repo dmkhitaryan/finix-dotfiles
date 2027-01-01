@@ -25,6 +25,7 @@
   in
     wrapperPkgs.callPackage ./wrapper.nix {
       inherit sourceProg;
+      linkStatic = pkgs.stdenv.hostPlatform.isMusl; # pkgsStatic already is.
 
       # glibc definitions of insecure environment variables
       #
