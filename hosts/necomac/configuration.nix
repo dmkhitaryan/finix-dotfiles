@@ -299,7 +299,11 @@ in {
       ${pkgs.busybox}/bin/timeout 30 ${config.providers.services.lib.waitFor.path "/sys/devices/platform/soc/soc:display-subsystem/drm"} || true
     '');
   };
+
   providers.services.units.greetd.requires = ["display" "user-services-dir--jagerroni"];
+
+  # musl's syslog() puts messages in UTC; add -T for local times.
+  providers.services.units.syslogd.type.service.command = lib.mkForce "${config.services.sysklogd.package}/bin/syslogd -F -T";
 
   init.s6-rc.userSupervisor.enable = true;
 
@@ -484,7 +488,7 @@ in {
   hardware.graphics.enable = true;
   hardware.graphics.package = pkgs.mesaAsahi;
   hardware.graphics.extraPackages = [libva-v4l2-request];
-  hardware.firmware = [pkgs.avd-fw];
+  hardware.firmware = [pkgs.avd-fw pkgs.wireless-regdb];
 
   providers.services.units.speakersafetyd = {
     description = "Apple Silicon Speaker Safety Interlock Daemon";
@@ -550,6 +554,9 @@ in {
     org.freedesktop.impl.portal.Secret=oo7-portal;
     org.freedesktop.impl.portal.FileChooser=termfilechooser;
   '';
+
+  # termfilechooser only searches ~/.config and /etc/xdg, not $XDG_CONFIG_DIRS.
+  environment.etc."xdg/xdg-desktop-portal-termfilechooser/config".source = "${pkgs.xdg-desktop-portal-termfilechooser}/etc/xdg/xdg-desktop-portal-termfilechooser/config";
 
   environment.etc."xdg/xdg-desktop-portal-wlr/config".text = ''
     [screencast]
