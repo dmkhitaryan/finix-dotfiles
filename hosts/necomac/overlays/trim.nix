@@ -448,6 +448,14 @@ in {
   greetd = prev.greetd.overrideAttrs (old: {
     nativeBuildInputs = dropPkgs [prev.scdoc] (old.nativeBuildInputs or []);
     postInstall = "";
+    # Lock pages on fault, or mlockall() populates rpmalloc's 256 MiB spans.
+    postPatch =
+      (old.postPatch or "")
+      + ''
+        substituteInPlace greetd/src/main.rs \
+          --replace-fail 'MlockAllFlags::all()' \
+                         'MlockAllFlags::all() | MlockAllFlags::from_bits_retain(libc::MCL_ONFAULT)'
+      '';
   });
 
   libtiff = prev.libtiff.overrideAttrs (old: {
