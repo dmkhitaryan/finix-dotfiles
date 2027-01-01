@@ -75,9 +75,6 @@
     setsid ${toString (config.providers.services.user.implementations.s6-rc.supervisor.command "jagerroni")} >/dev/null 2>&1 &
   '';
 
-  # Pin the audio stack to the E-cores (CPUs 0-1, mask 0x3).
-  onECores = command: "${pkgs.busybox}/bin/taskset 0x3 ${command}";
-
   send-volume-notif = pkgs.writeScriptBin "send-volume-notif" ''
     #!${pkgs.busybox}/bin/ash
 
@@ -308,10 +305,11 @@ in {
 
   providers.services.users.jagerroni.units = {
     pipewire = {
+      cgroup.settings."cpuset.cpus" = "0-1"; # E-cores.
       description = "PipeWire";
       environment.ALSA_CONFIG_UCM2 = "${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2";
       type.service = {
-        command = onECores "${config.programs.pipewire.package}/bin/pipewire";
+        command = "${config.programs.pipewire.package}/bin/pipewire";
         readiness = [
           {
             waitFor.check.command = toString (pkgs.writeScript "wait-pipewire" ''
@@ -324,16 +322,18 @@ in {
     };
 
     wireplumber = {
+      cgroup.settings."cpuset.cpus" = "0-1"; # E-cores.
       description = "WirePlumber";
       requires = ["pipewire"];
       environment.ALSA_CONFIG_UCM2 = "${pkgs.alsa-ucm-conf-asahi}/share/alsa/ucm2";
-      type.service.command = onECores "${config.programs.wireplumber.package}/bin/wireplumber";
+      type.service.command = "${config.programs.wireplumber.package}/bin/wireplumber";
     };
 
     pipewire-pulse = {
+      cgroup.settings."cpuset.cpus" = "0-1"; # E-cores.
       description = "PipeWire's PulseAudio server";
       requires = ["pipewire"];
-      type.service.command = onECores "${config.programs.pipewire.package}/bin/pipewire-pulse";
+      type.service.command = "${config.programs.pipewire.package}/bin/pipewire-pulse";
     };
   };
 
