@@ -416,7 +416,6 @@ in {
   ];
 
   services = {
-    openssh.enable = true;
     polkit.enable = true;
     #anacron.enable = true;
     sysklogd.enable = true;
@@ -651,6 +650,7 @@ in {
         imv
         shared-mime-info
         gitMinimal
+        openssh # Client only; the sshd service is off.
         iputils
         iwmenu
         libnotify
