@@ -291,7 +291,31 @@ in {
     '');
   };
 
-  providers.services.units.greetd.requires = ["display" "user-services-dir--jagerroni"];
+  # The trackpad's first open asks it for its dimensions, which sometimes times out early.
+  providers.services.units.trackpad = {
+    description = "the trackpad's first open";
+    requires = config.providers.devices.lib.upTo "coldplugged";
+    type.oneshot.command = toString (pkgs.writeScript "open-trackpad" ''
+      #!${pkgs.busybox}/bin/ash
+      PATH=${pkgs.busybox}/bin
+
+      # A failed open takes about a second by itself.
+      for try in 1 2 3 4 5; do
+        for dev in /sys/class/input/event*; do
+          [ "$(cat "$dev/device/name" 2>/dev/null)" = "Apple SPI Trackpad" ] || continue
+          if (: < "/dev/input/''${dev##*/}") 2>/dev/null; then
+            echo "trackpad opened on try $try"
+            exit 0
+          fi
+        done
+        sleep 0.1
+      done
+
+      echo "trackpad did not open" >&2
+      exit 0
+    '');
+  };
+  providers.services.units.greetd.requires = ["display" "trackpad" "user-services-dir--jagerroni"];
 
   # musl's syslog() puts messages in UTC; add -T for local times.
   providers.services.units.syslogd.type.service.command = lib.mkForce "${config.services.sysklogd.package}/bin/syslogd -F -T";
