@@ -20,7 +20,6 @@
     // {stdenv = clangStdenv;};
 
   linux-asahi-pkg = {
-    lib,
     fetchFromGitHub,
     buildLinux,
     ...

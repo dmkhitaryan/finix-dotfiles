@@ -21,7 +21,7 @@ in
     cc =
       clangCC.cc
       // {
-        libgcc = pkgs.stdenv.cc.cc.libgcc;
+        inherit (pkgs.stdenv.cc.cc) libgcc;
         # Picked up by overlays/llvm.nix.
         bootLlvm = llvmPackages;
       };

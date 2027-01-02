@@ -10,7 +10,7 @@ let
   xdg-utils-perlless = pkgs.callPackage ../../xdg-utils-perlless.nix { };
   wrappers = import ../../wrappers {
     inherit pkgs;
-    hostName = config.networking.hostName;
+    inherit (config.networking) hostName;
   };
 
   tscsync = pkgs.runCommandCC "tscsync" { src = ./tscsync.c; } ''
@@ -43,34 +43,7 @@ let
 
   # Despite the module override to use libudev-zero, pipewire's build picked
   # systemd udev; this broke hotplugging event on mdevd, even with nlgroups=4.
-  pipewireFixed =
-    (pkgs.pipewire.override {
-      enableSystemd = false;
-      udev = pkgs.libudev-zero;
-    }).overrideAttrs
-      (old: {
-        preConfigure = (old.preConfigure or "") + ''
-          export PKG_CONFIG_PATH="${pkgs.libudev-zero}/lib/pkgconfig:$PKG_CONFIG_PATH"
-          export NIX_LDFLAGS="-L${pkgs.libudev-zero}/lib $NIX_LDFLAGS"
-        '';
 
-        patches = (old.patches or [ ]) ++ [
-          "${base}/modules/programs/pipewire/pipewire.patch"
-        ];
-      });
-
-  start-waybar-sound = pkgs.writeShellScriptBin "start-waybar-sound" ''
-    until
-      wpctl get-volume @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 &&
-      wpctl get-volume @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1
-    do
-      sleep 0.2
-    done
-
-    sleep 0.5
-
-    exec waybar
-  '';
 
   flakeRegistry = builtins.toFile "flake-registry.json" (
     builtins.toJSON {
@@ -87,7 +60,7 @@ let
             type = "github";
             owner = "NixOS";
             repo = "nixpkgs";
-            rev = sources.nixpkgs.rev;
+            inherit (sources.nixpkgs) rev;
           };
         }
       ];

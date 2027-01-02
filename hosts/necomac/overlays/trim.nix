@@ -40,7 +40,7 @@ final: prev: let
 
   mkCanberra = pkg:
     (pkg.override {
-      gst_all_1 = final.gst_all_1;
+      inherit (final) gst_all_1;
       withSystemd = false;
       gtkSupport = false;
     }).overrideAttrs
@@ -175,7 +175,7 @@ in {
   };
 
   wlroots = prev.wlroots.override {
-    libinput = final.libinput;
+    inherit (final) libinput;
   };
 
   bluez = prev.bluez.override {
@@ -269,7 +269,7 @@ in {
     (prev.wireplumber.override {
       enableDocs = false;
       enableGI = false;
-      pipewire = final.pipewire;
+      inherit (final) pipewire;
     }).overrideAttrs
     (old: {
       postPatch =
@@ -301,7 +301,7 @@ in {
       x11Support = false;
 
       udev = prev.libudev-zero;
-      libdrm = final.libdrm;
+      inherit (final) libdrm;
     }).overrideAttrs
     (old: {
       doCheck = false;
@@ -383,7 +383,7 @@ in {
       x11Support = false;
       xineramaSupport = false;
       trackerSupport = false;
-      libepoxy = final.libepoxy;
+      inherit (final) libepoxy;
       gettext = null;
     }).overrideAttrs
     (noGtkDoc "-Dgtk_doc=false")
@@ -695,11 +695,11 @@ in {
   };
 
   alsa-ucm-conf-asahi = prev.alsa-ucm-conf-asahi.override {
-    alsa-ucm-conf = final.alsa-ucm-conf;
+    inherit (final) alsa-ucm-conf;
   };
 
   alsa-lib = prev.alsa-lib.override {
-    alsa-ucm-conf = final.alsa-ucm-conf;
+    inherit (final) alsa-ucm-conf;
   };
 
   git = prev.git.override {

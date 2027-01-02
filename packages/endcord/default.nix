@@ -10,7 +10,7 @@
 
 let
   pythonPackages = python314Packages.overrideScope (
-    final: prev: {
+    _final: prev: {
       numpy =
         (prev.numpy.overridePythonAttrs (old: {
           buildInputs = [ ];

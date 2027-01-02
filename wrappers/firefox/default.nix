@@ -2,8 +2,6 @@
   pkgs,
   udevPkg ? null,
 }: let
-  preferencesStatus = "user";
-  firefox-bin-void = pkgs.callPackage ../../packages/firefox-bin-void {};
   xdg-utils = pkgs.handlr-regex;
 
   wrapFirefox = pkgs.wrapFirefox.override {
@@ -11,7 +9,7 @@
     libxscrnsaver = pkgs.emptyDirectory;
     ffmpeg_9 = pkgs.ffmpeg-headless;
     udev = udevPkg;
-    pipewire = pkgs.pipewire;
+    inherit (pkgs) pipewire;
   };
 
   preferences = {

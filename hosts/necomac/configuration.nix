@@ -2,14 +2,13 @@
   config,
   pkgs,
   lib,
-  wrappers,
   base,
   sources,
   ...
 }: let
   wrappers = import ../../wrappers {
     inherit pkgs;
-    hostName = config.networking.hostName;
+    inherit (config.networking) hostName;
     wireplumber = config.programs.wireplumber.package;
     udevPkg = pkgs.libudev-zero;
   };
@@ -677,7 +676,6 @@ in {
     builtins.attrValues {
       inherit
         (pkgs)
-        nil
         alejandra
         curl
         imv
@@ -695,6 +693,7 @@ in {
         oo7-server
         nh-master
         tack-master
+        nib-master
         asahi-audio
         alsa-ucm-conf-asahi
         speakersafetyd

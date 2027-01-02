@@ -23,7 +23,7 @@ final: prev: let
       };
   };
 in {
-  wild = stock.wild;
+  inherit (stock) wild;
 
   # Trying out https://github.com/mjansson/rpmalloc.
   rpmalloc = final.callPackage ../../../packages/rpmalloc {
@@ -44,7 +44,7 @@ in {
   });
 
   # m1n1 builds its own bare-metal rustc, reuse cached.
-  m1n1 = stock.m1n1;
+  inherit (stock) m1n1;
 
   # Shader compilers for mesaAsahi, build-time only.
   mesaTools = stock.mesa.cross_tools;
@@ -61,13 +61,13 @@ in {
   };
 
   # PHP only runs at build time.
-  lsp-plugins = prev.lsp-plugins.override {php84 = stock.php84;};
+  lsp-plugins = prev.lsp-plugins.override {inherit (stock) php84;};
 
   # Stock's LLVM is cached.
   avd-fw = stock.callPackage ../../../packages/avd-fw {};
 
   # Fonts are libc-independent. so why build it?
-  dejavu_fonts = stock.dejavu_fonts;
+  inherit (stock) dejavu_fonts;
 
   nixVersions =
     prev.nixVersions
@@ -145,7 +145,7 @@ in {
     patches = (old.patches or []) ++ [../../../patches/btop-init-order.patch];
   });
 
-  chawan = prev.chawan.overrideAttrs (finalAttrs: old: {
+  chawan = prev.chawan.overrideAttrs (finalAttrs: _old: {
     version = "0.5.1";
     src = prev.fetchFromSourcehut {
       owner = "~bptato";
@@ -167,7 +167,7 @@ in {
     enableSystemd = false;
   };
 
-  zzz = prev.zzz.overrideAttrs (old: {
+  zzz = prev.zzz.overrideAttrs (_old: {
     nativeBuildInputs = [];
     buildFlags = ["build-exec"];
     installTargets = ["install-conf" "install-exec"];
@@ -176,7 +176,7 @@ in {
   discordo =
     (prev.discordo.override {
       wl-clipboard = final.stash-clipboard;
-    }).overrideAttrs (old: {
+    }).overrideAttrs (_old: {
       buildInputs = [];
       doCheck = false;
     });
@@ -209,7 +209,7 @@ in {
       pkgsCross =
         prev.pkgsCross
         // {
-          wasm32-wasip1 = stock.pkgsCross.wasm32-wasip1;
+          inherit (stock.pkgsCross) wasm32-wasip1;
         };
       enablePGO = false;
       enableDebugSymbols = false;
@@ -280,7 +280,7 @@ in {
       runHook postInstall
     '';
 
-    meta = prev.noto-fonts-color-emoji.meta;
+    inherit (prev.noto-fonts-color-emoji) meta;
   };
 
   # Limit to scripts of choice over full Noto package.
@@ -303,6 +303,14 @@ in {
     doCheck = false;
     nativeBuildInputs = lib.filter (p: (p.name or "") != "cargo-nextest-hook.sh") old.nativeBuildInputs;
   });
+
+  nib-master =
+    (final.callPackage "${sources.nib}/nix/package.nix" {
+      withShellcheck = false; # Pulls in GHC.
+    }).overrideAttrs (_old: {
+      doCheck = false;
+      #env = (old.env or {}) // {CARGO_PROFILE_RELEASE_LTO = "fat";};
+    });
 
   # https://github.com/emersion/xdg-desktop-portal-wlr/issues/395 still helps it seems.
   xdg-desktop-portal-wlr = prev.xdg-desktop-portal-wlr.overrideAttrs (old: {
@@ -349,7 +357,7 @@ in {
       '';
   });
 
-  oo7-server = (prev.oo7-server.overrideAttrs smallRelease).overrideAttrs (old: {
+  oo7-server = (prev.oo7-server.overrideAttrs smallRelease).overrideAttrs (_old: {
     postPatch = ''
       		substituteInPlace src/capability.rs \
       		  --replace-fail 'MlockAllFlags::CURRENT | MlockAllFlags::FUTURE' \

@@ -4,7 +4,7 @@ final: prev: {
   mesa =
     if prev.mesa.version == "26.0.5" then
       # Workaround for https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/41040
-      prev.mesa.overrideAttrs (old: {
+      prev.mesa.overrideAttrs (_old: {
         version = "26.0.4";
         src = final.fetchFromGitLab {
           domain = "gitlab.freedesktop.org";

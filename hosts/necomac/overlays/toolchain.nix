@@ -197,7 +197,7 @@ in
         version = "1.38.0";
         src = builtins.fetchurl {
           url = "https://busybox.net/downloads/busybox-${version}.tar.bz2";
-          sha256 = "1civqlqmzfwmxzhqlca599knb7psxqa92fqm8692qvv3z1pymy9l";
+          sha256 = "sha256-NPnqb/hjbyySQRU7kRTu+p5lZ0pFMYrh75W7XzHFO7I=";
         };
 
         patches = [(prev.path + "/pkgs/by-name/bu/busybox/clang-cross.patch")];

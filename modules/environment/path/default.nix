@@ -66,7 +66,7 @@
     environment.path = pkgs.buildEnv {
       name = "system-path";
       paths = config.environment.systemPackages;
-      pathsToLink = config.environment.pathsToLink;
+      inherit (config.environment) pathsToLink;
 
       ignoreCollisions = true;
 

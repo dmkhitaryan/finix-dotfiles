@@ -16,7 +16,7 @@
   esp = config.boot.loader.efi.efiSysMountPoint;
   keep = 5; # generations shown in the menu
   timeout = 5; # seconds
-  limine = pkgs.limine;
+  inherit (pkgs) limine;
 
   installScript = pkgs.writeScript "install-limine" ''
     #!${pkgs.busybox}/bin/ash
