@@ -60,3 +60,6 @@ follows = { nixpkgs = "nixpkgs" }
 url = "github:harmonix-community/harmonix/main"
 follows = { nixpkgs = "nixpkgs" }
 
+[inputs.nib]
+url = "github:manic-systems/nib"
+

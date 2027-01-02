@@ -5,6 +5,7 @@
     "finix-test": "github:dmkhitaryan/finix/coreutils-in-bashrc",
     "harmonix": "github:harmonix-community/harmonix/main",
     "nh": "github:nix-community/nh",
+    "nib": "github:manic-systems/nib",
     "nixpkgs": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst",
     "optimized-routines": "github:ARM-software/optimized-routines",
     "rpmalloc": "github:mjansson/rpmalloc",
@@ -52,6 +53,15 @@
     "rev": "fd7e14d11f49e4ed967bae1c6cf3eb4d37037611",
     "narHash": "sha256-dRqZB1wlU8QTi/ufgXDXTmIwVRvU6ZZDbBQLtMdudq8=",
     "lastModified": 1798304422,
+    "public": true
+  },
+  "nib": {
+    "type": "github",
+    "owner": "manic-systems",
+    "repo": "nib",
+    "rev": "1154327f9fefa442556e4c85a64757515e1bac64",
+    "narHash": "sha256-pEC/PX8Y/nXOSZyc7KEFupAd+WLCxApo4hEcleT1kcQ=",
+    "lastModified": 1798899600,
     "public": true
   },
   "nixpkgs": {
