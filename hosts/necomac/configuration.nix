@@ -66,15 +66,6 @@
       ${lib.getExe' pkgs.kmod "modprobe"} apple_isp
   '';
 
-  # (Re)starts s6, which runs the audio.
-  start-pipewire = pkgs.writeScriptBin "start-pipewire" ''
-    #!${pkgs.busybox}/bin/ash
-    pkill -x s6-svscan
-    while pgrep -x s6-svscan >/dev/null; do sleep 0.05; done
-    rm -f /run/user-services/jagerroni/service/.s6-svscan/control
-    setsid ${toString (config.providers.services.user.implementations.s6-rc.supervisor.command "jagerroni")} >/dev/null 2>&1 &
-  '';
-
   send-volume-notif = pkgs.writeScriptBin "send-volume-notif" ''
     #!${pkgs.busybox}/bin/ash
 
@@ -385,6 +376,11 @@ in {
         ];
       };
     };
+    # Its session runs under harmonix's launcher, which starts and stops the audio.
+    mango = {
+      enable = true;
+      package = wrappers.mango;
+    };
     tuigreet.enable = true;
     brightnessctl.enable = true;
     wireplumber.enable = true;
@@ -431,7 +427,13 @@ in {
     mdevd.nlgroups = 4;
     greetd.settings.initial_session = {
       user = "jagerroni";
-      command = "${wrappers.mango.session}";
+      # The same session as the module's desktop entry.
+      command = config.providers.services.user.sessionCommand {
+        payload = [(lib.getExe config.programs.mango.package)];
+        desktopNames = ["mango" "wlroots"];
+        sessionEnv = config.providers.services.user.waylandSessionEnv;
+        log = "mango";
+      };
     };
     dhcpcd.enable = true;
     iwd.enable = true;
@@ -695,7 +697,6 @@ in {
         xdg-open
         makoCustom
         nnn-foot
-        start-pipewire
         start-webcamera
         send-volume-notif
         send-brightness-notif
@@ -705,6 +706,5 @@ in {
     ++ [
       wrappers.fuzzel
       wrappers.firefox.firefox-musl
-      wrappers.mango
     ];
 }
